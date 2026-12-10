@@ -54,3 +54,6 @@ export const publishVariant = (id: number, body: Schema['PublishVariantRequest']
 
 export const updateAssignment = (id: number, eventId: number, body: Schema['AssignmentUpdateRequest'], dryRun: boolean) =>
   api('patch', '/api/variants/{id}/assignments/{eventId}', { path: { id, eventId }, query: { dryRun }, body })
+
+export const listAssignmentCandidates = (id: number, eventId: number) =>
+  api('get', '/api/variants/{id}/assignments/{eventId}/candidates', { path: { id, eventId } })
