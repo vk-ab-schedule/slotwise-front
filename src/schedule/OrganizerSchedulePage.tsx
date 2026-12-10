@@ -84,10 +84,20 @@ function LoadedVariant({ id, session, onUpdated }: { id: number; session: Sessio
   return <>
     <ErrorNotice error={state.error} retry={state.reload} />
     {state.loading && <CircularProgress aria-label="Загрузка назначений" />}
-    {state.data && <VariantView variant={state.data} session={session}
+    {state.data && <VariantView variant={state.data} session={session} refreshing={state.loading || !!state.error}
       onReload={state.reload}
       onPublished={published => { state.setData(published); onUpdated() }}
-      onAssignmentSaved={() => { state.reload(); onUpdated() }}
+      onAssignmentSaved={result => {
+        state.setData(current => current && current.version < result.variantVersion ? {
+          ...current,
+          version: result.variantVersion,
+          assignments: current.assignments.map(assignment => assignment.eventId === result.assignment.eventId ? result.assignment : assignment),
+          metrics: result.metrics,
+          issues: result.issues,
+        } : current)
+        state.reload()
+        onUpdated()
+      }}
     />}
   </>
 }

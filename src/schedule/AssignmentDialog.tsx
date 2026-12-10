@@ -7,7 +7,7 @@ import { allRecords } from '../management/repository'
 import { getSelections } from '../management/sessions'
 import { personName, type Schema } from '../management/types'
 import { publicPeople } from '../management/university'
-import type { Assignment, Session, Variant } from './model'
+import type { Assignment, AssignmentCandidate, AssignmentUpdate, Session, Variant } from './model'
 import { updateAssignment } from './repository'
 
 async function loadResources(sessionId: number) {
@@ -19,18 +19,21 @@ async function loadResources(sessionId: number) {
   }
 }
 
-export function AssignmentDialog({ variant, assignment, session, onClose, onSaved, onReload }: {
+export function AssignmentDialog({ variant, assignment, session, placement, lock, onClose, onSaved, onStale, onReload }: {
   variant: Variant; assignment: Assignment; session: Session
-  onClose: () => void; onSaved: () => void; onReload: () => void
+  placement?: AssignmentCandidate; lock?: boolean
+  onClose: () => void; onSaved: (result: AssignmentUpdate) => void; onStale: () => void; onReload: () => void
 }) {
   const load = useCallback(() => loadResources(session.id), [session.id])
   const resources = useLoad(load)
-  const [start, setStart] = useState(assignment.startsAt ? localDateTime(assignment.startsAt, session.timeZone) : '')
-  const [room, setRoom] = useState<number | ''>(assignment.room?.id ?? '')
+  const initialInstant = placement?.startsAt ?? assignment.startsAt
+  const initialStart = initialInstant ? localDateTime(initialInstant, session.timeZone) : ''
+  const [start, setStart] = useState(initialStart)
+  const [room, setRoom] = useState<number | ''>(placement?.roomId ?? assignment.room?.id ?? '')
   const [members, setMembers] = useState(() => assignment.commissionMembers.map(member => member.accountId))
   const [chair, setChair] = useState<number | ''>(assignment.commissionMembers.find(member => member.chair)?.accountId ?? '')
   const [assigned, setAssigned] = useState(true)
-  const [locked, setLocked] = useState(assignment.locked)
+  const [locked, setLocked] = useState(lock ?? assignment.locked)
   const [preview, setPreview] = useState<Schema['AssignmentUpdateResponse']>()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -60,7 +63,9 @@ export function AssignmentDialog({ variant, assignment, session, onClose, onSave
 
   async function submit(dryRun: boolean) {
     if (pending || stale || (!dryRun && !preview)) return
-    const startsAt = assigned ? parseLocalDateTime(start, session.timeZone) : null
+    const startsAt = assigned
+      ? start === initialStart && initialInstant ? initialInstant : parseLocalDateTime(start, session.timeZone)
+      : null
     if (assigned && (!startsAt || room === '')) {
       setError('Укажите корректное время начала и ресурс.')
       return
@@ -77,10 +82,13 @@ export function AssignmentDialog({ variant, assignment, session, onClose, onSave
     try {
       const result = await updateAssignment(variant.id, assignment.eventId, body, dryRun)
       if (dryRun) setPreview(result)
-      else onSaved()
+      else onSaved(result)
     } catch (cause) {
       setError(errorMessage(cause))
-      setStale(hasStatus(cause, 409))
+      if (hasStatus(cause, 409)) {
+        setStale(true)
+        onStale()
+      }
     } finally {
       setPending(false)
     }
@@ -88,7 +96,7 @@ export function AssignmentDialog({ variant, assignment, session, onClose, onSave
 
   return <Dialog open fullWidth maxWidth="sm" onClose={pending ? undefined : onClose}>
     <Box component="form" onSubmit={event => { event.preventDefault(); void submit(true) }}>
-      <DialogTitle>Изменить назначение</DialogTitle>
+      <DialogTitle>{placement ? 'Перенести назначение' : lock === undefined ? 'Изменить назначение' : lock ? 'Зафиксировать назначение' : 'Снять фиксацию'}</DialogTitle>
       <DialogContent dividers>
         <Stack gap={2.5}>
           <Box>
