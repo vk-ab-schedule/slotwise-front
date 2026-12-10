@@ -23,9 +23,9 @@ async function loadResources(sessionId: number, eventId: number | undefined) {
   }
 }
 
-export function AssignmentDialog({ variant, assignment, session, placement, lock, onClose, onSaved, onStale, onReload }: {
+export function AssignmentDialog({ variant, assignment, session, placement, initialPreview, lock, onClose, onSaved, onStale, onReload }: {
   variant: Variant; assignment: Assignment; session: Session
-  placement?: AssignmentCandidate; lock?: boolean
+  placement?: AssignmentCandidate; initialPreview?: AssignmentUpdate; lock?: boolean
   onClose: () => void; onSaved: (result: AssignmentUpdate) => void; onStale: () => void; onReload: () => void
 }) {
   const eventId = placement && assignment.commissionMembers.length === 0 ? assignment.eventId : undefined
@@ -39,7 +39,7 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
   const [chair, setChair] = useState<number | ''>(assignment.commissionMembers.find(member => member.chair)?.accountId ?? '')
   const [assigned, setAssigned] = useState(true)
   const [locked, setLocked] = useState(lock ?? assignment.locked)
-  const [preview, setPreview] = useState<Schema['AssignmentUpdateResponse']>()
+  const [preview, setPreview] = useState(initialPreview)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
@@ -153,7 +153,8 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
         <Button onClick={onClose} disabled={pending}>Отмена</Button>
         {stale && <Button onClick={onReload}>Обновить вариант</Button>}
         <Button type="submit" disabled={!resources.data || pending || stale || !!membersError || !!chairError}>Проверить правку</Button>
-        <Button variant="contained" disabled={!preview || pending || stale} onClick={() => void submit(false)}>Сохранить назначение</Button>
+        <Button variant="contained" disabled={!resources.data || !preview || pending || stale || !!membersError || !!chairError}
+          onClick={() => void submit(false)}>Сохранить назначение</Button>
       </DialogActions>
     </Box>
   </Dialog>

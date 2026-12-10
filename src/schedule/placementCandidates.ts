@@ -1,6 +1,19 @@
-import { localDate, localTime } from '../availability/time'
+import { localDate, localTime, parseLocalDateTime } from '../availability/time'
 import { minutes } from './calendarLayout'
 import type { Assignment, AssignmentCandidate } from './model'
+
+export function dropMinute(offset: number, hourHeight: number, firstHour: number, endHour: number) {
+  const minutesPerSlot = 5
+  const slot = Math.floor(offset / hourHeight * (60 / minutesPerSlot))
+  const start = firstHour * 60 + slot * minutesPerSlot
+  return Math.max(firstHour * 60, Math.min(endHour * 60 - minutesPerSlot, start))
+}
+
+export function dropStart(day: string, minute: number, zone: string) {
+  const hour = String(Math.floor(minute / 60)).padStart(2, '0')
+  const remainder = String(minute % 60).padStart(2, '0')
+  return parseLocalDateTime(`${day}T${hour}:${remainder}`, zone)
+}
 
 export function alternativePlacements(candidates: AssignmentCandidate[], assignment: Assignment) {
   const startsAt = assignment.startsAt === null ? null : Date.parse(assignment.startsAt)

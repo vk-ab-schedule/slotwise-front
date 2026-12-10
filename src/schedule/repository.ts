@@ -61,6 +61,19 @@ export const listAssignmentCandidates = (id: number, eventId: number) =>
 export const getAssignmentEvent = (id: number, eventId: number) =>
   api('get', '/api/sessions/{id}/events/{eventId}', { path: { id, eventId } })
 
+export const previewAssignmentPlacement = (variantId: number, variantVersion: number, assignment: Assignment,
+  { startsAt, roomId }: Schema['AssignmentCandidate']) =>
+  updateAssignment(variantId, assignment.eventId, {
+    expectedVariantVersion: variantVersion,
+    expectedAssignmentVersion: assignment.version,
+    status: 'ASSIGNED',
+    startsAt,
+    endsAt: new Date(Date.parse(startsAt) + assignment.durationMinutes * 60_000).toISOString(),
+    roomId,
+    commissionMembers: assignment.commissionMembers.map(({ accountId, chair }) => ({ accountId, chair })),
+    locked: assignment.locked,
+  }, true)
+
 export const unlockAssignment = (variantId: number, variantVersion: number, assignment: Assignment) =>
   updateAssignment(variantId, assignment.eventId, {
     expectedVariantVersion: variantVersion,

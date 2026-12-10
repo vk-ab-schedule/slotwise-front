@@ -1,7 +1,7 @@
 import { Alert, Box, Button, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material'
 import LockOutlined from '@mui/icons-material/LockOutlined'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { errorMessage } from '../api/errors'
+import { errorMessage, hasStatus } from '../api/errors'
 import { isMockMode } from '../api/mode'
 import { localDate } from '../availability/time'
 import { ErrorNotice, useLoad } from '../management/components'
@@ -14,8 +14,8 @@ import { PublishDialog } from './PublishDialog'
 import { ScheduleCalendar } from './ScheduleCalendar'
 import { ScheduleMetrics } from './ScheduleMetrics'
 import { UnlockAssignmentDialog } from './UnlockAssignmentDialog'
-import { listAssignmentCandidates } from './repository'
-import { alternativePlacements, candidateStartsByDay } from './placementCandidates'
+import { listAssignmentCandidates, previewAssignmentPlacement } from './repository'
+import { alternativePlacements, candidateStartsByDay, dropStart } from './placementCandidates'
 import { algorithmLabels, variantLabels, type Assignment, type AssignmentCandidate, type AssignmentUpdate, type Session, type Variant } from './model'
 
 const teachers = (assignment: Assignment) => [
@@ -30,16 +30,21 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
   const [room, setRoom] = useState('all')
   const [teacher, setTeacher] = useState('all')
   const [selectedId, setSelectedId] = useState<number>()
-  const [editing, setEditing] = useState<{ assignment: Assignment; variant: Variant; placement?: AssignmentCandidate; lock?: boolean }>()
+  const [editing, setEditing] = useState<{
+    assignment: Assignment; variant: Variant; placement?: AssignmentCandidate; initialPreview?: AssignmentUpdate; lock?: boolean
+  }>()
   const [showDetails, setShowDetails] = useState(false)
   const [targetRoom, setTargetRoom] = useState<number>()
   const [staleVersion, setStaleVersion] = useState<number>()
   const [publishing, setPublishing] = useState(false)
   const [message, setMessage] = useState('')
+  const [dropError, setDropError] = useState('')
+  const [checkingDrop, setCheckingDrop] = useState(false)
   const selected = variant.assignments.find(item => item.eventId === selectedId) ?? null
   const canEdit = !isMockMode() && variant.status === 'DRAFT'
   const stale = staleVersion === variant.version
   const canChange = canEdit && !refreshing && !stale
+  const canMutate = canChange && !checkingDrop
   const candidateEventId = canChange && selected && !selected.locked ? selected.eventId : undefined
   const options = useCandidateOptions(variant.id, variant.version, candidateEventId)
   const loadRoomCatalog = useCallback(() => canEdit ? allRecords('rooms') : Promise.resolve([]), [canEdit])
@@ -68,17 +73,47 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
   }
 
   function selectEvent(event: Assignment) {
+    if (checkingDrop) return
+    setDropError('')
     if (event.eventId !== selectedId) setTargetRoom(undefined)
     setSelectedId(event.eventId)
     setShowDetails(!canEdit)
   }
 
   function reload() {
+    setDropError('')
     setEditing(undefined)
     setSelectedId(undefined)
     setShowDetails(false)
     setStaleVersion(undefined)
     onReload()
+  }
+
+  async function checkDrop(day: string, minute: number) {
+    if (!canMutate || !selected || !isScheduled(selected) || selected.locked || !selected.room) return
+    setDropError('')
+    if ((startsByDay.get(day)?.get(minute)?.length ?? 0) > 1) {
+      setDropError('Это местное время повторяется. Используйте зелёную отметку с нужным смещением.')
+      return
+    }
+    const startsAt = dropStart(day, minute, zone)
+    if (!startsAt) {
+      setDropError('Этого местного времени нет в часовом поясе сессии из-за перевода часов.')
+      return
+    }
+    const placement = { startsAt, roomId: roomId ?? selected.room.id }
+    if (Date.parse(selected.startsAt) === Date.parse(startsAt) && selected.room.id === placement.roomId) return
+
+    setCheckingDrop(true)
+    try {
+      const initialPreview = await previewAssignmentPlacement(variant.id, variant.version, selected, placement)
+      setEditing({ assignment: selected, variant, placement, initialPreview })
+    } catch (cause) {
+      if (hasStatus(cause, 409)) setStaleVersion(variant.version)
+      setDropError(`Не удалось перенести событие.\n${errorMessage(cause)}`)
+    } finally {
+      setCheckingDrop(false)
+    }
   }
 
   const assignmentActions = editing && {
@@ -99,12 +134,12 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
         <Typography variant="h5" component="h2">{variant.status === 'DRAFT' ? 'Черновик расписания' : 'Вариант расписания'}</Typography>
         <Typography variant="body2" color="text.secondary">Вариант {variant.id} · входные данные v{variant.inputVersion} · {algorithmLabels[variant.algorithm]} · {session.timeZone}</Typography>
       </Box>
-      {canEdit && <Button variant="contained" disabled={!canChange} onClick={() => setPublishing(true)}>Опубликовать</Button>}
+      {canEdit && <Button variant="contained" disabled={!canMutate} onClick={() => setPublishing(true)}>Опубликовать</Button>}
     </Stack>
     {message && <Alert severity="success" onClose={() => setMessage('')}>{message}</Alert>}
     {variant.staleData && <Alert severity="warning">Входные данные изменились с версии {variant.inputVersion} до {variant.currentInputVersion}. Запустите новый расчёт для актуального результата.</Alert>}
     {variant.incompleteData && <Alert severity="warning">Вариант рассчитан на неполных данных.{variant.nonRespondentIds.length > 0 && ` Без ответа: ${variant.nonRespondentIds.length}.`}</Alert>}
-    {stale && <Alert severity="warning" action={<Button color="inherit" onClick={reload}>Обновить вариант</Button>}>
+    {stale && !dropError && <Alert severity="warning" action={<Button color="inherit" onClick={reload}>Обновить вариант</Button>}>
       Черновик изменился. Обновите вариант перед новой правкой.
     </Alert>}
     <ScheduleMetrics variant={variant} />
@@ -117,33 +152,45 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
               {selected.locked && <Chip size="small" icon={<LockOutlined />} label="Зафиксировано" />}
             </Stack>
             <Stack direction="row" flexWrap="wrap" gap={1}>
-              <Button onClick={() => setShowDetails(true)}>Детали</Button>
-              <Button disabled={!canChange} onClick={() => setEditing({ assignment: selected, variant })}>Изменить назначение</Button>
-              {isScheduled(selected) && <Button disabled={!canChange}
+              <Button disabled={checkingDrop} onClick={() => setShowDetails(true)}>Детали</Button>
+              <Button disabled={!canMutate} onClick={() => setEditing({ assignment: selected, variant })}>Изменить назначение</Button>
+              {isScheduled(selected) && <Button disabled={!canMutate}
                 onClick={() => setEditing({ assignment: selected, variant, lock: !selected.locked })}>
                 {selected.locked ? 'Снять фиксацию' : 'Зафиксировать'}
               </Button>}
-              <Button onClick={() => setSelectedId(undefined)}>Снять выбор</Button>
+              <Button disabled={checkingDrop} onClick={() => { setSelectedId(undefined); setDropError('') }}>Снять выбор</Button>
             </Stack>
             {options.loading && <Typography role="status" variant="body2">Загружаем допустимые места…</Typography>}
             <ErrorNotice error={options.error} retry={options.reload} />
             {options.candidates && candidates.length === 0 && <Alert severity="info">Для события нет других допустимых мест.</Alert>}
             {roomId !== undefined && <>
               <TextField select label="Куда перенести" value={roomId} onChange={event => setTargetRoom(Number(event.target.value))}
-                sx={{ alignSelf: 'flex-start', minWidth: 180 }}>
+                disabled={checkingDrop} sx={{ alignSelf: 'flex-start', minWidth: 180 }}>
                 {candidateRooms.map(id => <MenuItem key={id} value={id}>{roomLabel(id)}</MenuItem>)}
               </TextField>
               <Typography variant="body2" color="text.secondary">
                 {isScheduled(selected) ? 'Перетащите событие на подсвеченное время или нажмите на него.' : 'Нажмите на подсвеченное время, чтобы заполнить форму.'}
               </Typography>
             </>}
+            {checkingDrop && <Typography role="status" variant="body2">Проверяем перенос…</Typography>}
+            {dropError && <Alert severity="error" sx={{ whiteSpace: 'pre-line' }} onClose={() => setDropError('')}>
+              {dropError}
+              {stale && <Button color="inherit" onClick={reload}>Обновить вариант</Button>}
+            </Alert>}
           </Stack>
         </Paper>}
         <ScheduleCalendar session={session} events={visible} bounds={bounds} onOpen={selectEvent}
-          selectedId={canEdit ? selectedId : undefined} onDragStart={canChange ? selectEvent : undefined}
+          selectedId={canEdit ? selectedId : undefined} onDragStart={canMutate ? event => {
+            if (event.eventId !== selectedId) selectEvent(event)
+          } : undefined}
+          onDropAt={canMutate ? checkDrop : undefined}
           placement={selected && roomId !== undefined ? {
             eventId: selected.eventId, roomLabel: roomLabel(roomId), startsByDay,
-            onChoose: placement => setEditing({ assignment: selected, variant, placement }),
+            onChoose: placement => {
+              if (!canMutate) return
+              setDropError('')
+              setEditing({ assignment: selected, variant, placement })
+            },
           } : undefined} />
       </Stack>
       <Paper component="aside" sx={{ p: 2 }}>

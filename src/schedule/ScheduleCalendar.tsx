@@ -8,6 +8,7 @@ import { colors } from '../theme'
 import { isScheduled, layoutDay, minutes } from './calendarLayout'
 import { addDays, dayLabel, timeRange, weekStart } from './dates'
 import type { Assignment, AssignmentCandidate, Session } from './model'
+import { dropMinute } from './placementCandidates'
 
 const assignmentDragType = 'application/x-slotwise-assignment'
 type Placement = {
@@ -17,11 +18,12 @@ type Placement = {
   onChoose: (candidate: AssignmentCandidate) => void
 }
 
-export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, placement, onDragStart }: {
+export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, placement, onDragStart, onDropAt }: {
   session: Session; events: Assignment[]; bounds: { firstDay: string; lastDay: string }; onOpen: (event: Assignment) => void
   placement?: Placement
   selectedId?: number
   onDragStart?: (event: Assignment) => void
+  onDropAt?: (day: string, minute: number) => void
 }) {
   const zone = session.timeZone
   const { firstDay, lastDay } = bounds
@@ -72,7 +74,23 @@ export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, 
         <Box sx={{ borderTop: 1, borderColor: 'divider' }}>
           {hours.map(hour => <Typography key={hour} variant="caption" color="text.secondary" component="div" sx={{ height: hourHeight, pl: 0.75 }}>{String(hour).padStart(2, '0')}:00</Typography>)}
         </Box>
-        {columns.map(({ day, points, starts }) => <Box key={day} sx={{
+        {columns.map(({ day, points, starts }) => <Box key={day}
+          onDragOver={drag => {
+            if (!onDropAt || !drag.dataTransfer.types.includes(assignmentDragType)) return
+            drag.preventDefault()
+            drag.dataTransfer.dropEffect = 'move'
+          }}
+          onDrop={drag => {
+            if (!onDropAt || selectedId === undefined || drag.dataTransfer.getData(assignmentDragType) !== String(selectedId)) return
+            drag.preventDefault()
+            setHoveredTarget(undefined)
+            const column = drag.currentTarget
+            const offset = drag.clientY - column.getBoundingClientRect().top - column.clientTop
+            const minute = dropMinute(offset, hourHeight, hourStart, hourEnd)
+            const candidates = starts?.get(minute)
+            if (placement && candidates?.length === 1) placement.onChoose(candidates[0])
+            else onDropAt(day, minute)
+          }} sx={{
           height, position: 'relative', borderLeft: 1, borderTop: 1, borderColor: 'divider',
           backgroundColor: day < firstDay || day > lastDay ? 'background.default' : 'background.paper',
           backgroundImage: `repeating-linear-gradient(to bottom, transparent 0, transparent ${hourHeight - 1}px, ${colors.border} ${hourHeight - 1}px, ${colors.border} ${hourHeight}px)`,
@@ -120,6 +138,7 @@ export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, 
               onDragLeave={() => setHoveredTarget(undefined)}
               onDrop={drag => {
                 drag.preventDefault()
+                drag.stopPropagation()
                 setHoveredTarget(undefined)
                 if (drag.dataTransfer.getData(assignmentDragType) === String(placement.eventId)) placement.onChoose(candidate)
               }}
