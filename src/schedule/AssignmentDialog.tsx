@@ -8,14 +8,18 @@ import { getSelections } from '../management/sessions'
 import { personName, type Schema } from '../management/types'
 import { publicPeople } from '../management/university'
 import type { Assignment, AssignmentCandidate, AssignmentUpdate, Session, Variant } from './model'
-import { updateAssignment } from './repository'
+import { getAssignmentEvent, updateAssignment } from './repository'
 
-async function loadResources(sessionId: number) {
-  const [selection, rooms, people] = await Promise.all([getSelections(sessionId), allRecords('rooms'), publicPeople()])
+async function loadResources(sessionId: number, eventId: number | undefined) {
+  const [selection, rooms, people, event] = await Promise.all([
+    getSelections(sessionId), allRecords('rooms'), publicPeople(),
+    eventId === undefined ? undefined : getAssignmentEvent(sessionId, eventId),
+  ])
   return {
     rooms: rooms.filter(room => selection.rooms.roomIds.includes(room.id)),
     candidates: selection.commission.candidates,
     people,
+    event,
   }
 }
 
@@ -24,7 +28,8 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
   placement?: AssignmentCandidate; lock?: boolean
   onClose: () => void; onSaved: (result: AssignmentUpdate) => void; onStale: () => void; onReload: () => void
 }) {
-  const load = useCallback(() => loadResources(session.id), [session.id])
+  const eventId = placement && assignment.commissionMembers.length === 0 ? assignment.eventId : undefined
+  const load = useCallback(() => loadResources(session.id, eventId), [session.id, eventId])
   const resources = useLoad(load)
   const initialInstant = placement?.startsAt ?? assignment.startsAt
   const initialStart = initialInstant ? localDateTime(initialInstant, session.timeZone) : ''
@@ -38,6 +43,11 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
+  const requirements = assigned ? resources.data?.event : undefined
+  const membersError = requirements && members.length !== requirements.commissionSize
+    ? `Требуемый состав комиссии — ${requirements.commissionSize} чел.`
+    : ''
+  const chairError = requirements?.requiresChair && chair === '' ? 'Выберите председателя из состава комиссии.' : ''
 
   const personLabel = (id: number) => {
     const person = resources.data?.people.find(item => item.id === id)
@@ -62,7 +72,7 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
   }
 
   async function submit(dryRun: boolean) {
-    if (pending || stale || (!dryRun && !preview)) return
+    if (!resources.data || pending || stale || membersError || chairError || (!dryRun && !preview)) return
     const startsAt = assigned
       ? start === initialStart && initialInstant ? initialInstant : parseLocalDateTime(start, session.timeZone)
       : null
@@ -96,7 +106,7 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
 
   return <Dialog open fullWidth maxWidth="sm" onClose={pending ? undefined : onClose}>
     <Box component="form" onSubmit={event => { event.preventDefault(); void submit(true) }}>
-      <DialogTitle>{placement ? 'Перенести назначение' : lock === undefined ? 'Изменить назначение' : lock ? 'Зафиксировать назначение' : 'Снять фиксацию'}</DialogTitle>
+      <DialogTitle>{placement ? 'Перенести назначение' : lock ? 'Зафиксировать назначение' : 'Изменить назначение'}</DialogTitle>
       <DialogContent dividers>
         <Stack gap={2.5}>
           <Box>
@@ -109,17 +119,21 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
             <FormControlLabel label="Назначено" control={<Checkbox checked={assigned} disabled={pending || stale}
               onChange={(_, checked) => { setAssigned(checked); invalidatePreview() }} />} />
             {assigned && <>
-              <FormFields fields={fields} values={{ start, room, members, chair }} disabled={pending || stale} onChange={(name, value) => {
-                invalidatePreview()
-                if (name === 'start') setStart(String(value))
-                if (name === 'room') setRoom(value === '' ? '' : Number(value))
-                if (name === 'chair') setChair(value === '' ? '' : Number(value))
-                if (name === 'members') {
-                  const ids = value as number[]
-                  setMembers(ids)
-                  if (chair !== '' && !ids.includes(chair)) setChair('')
-                }
-              }} />
+              {requirements && requirements.commissionSize > 0 && <Alert severity="info">
+                Для этого слота выберите комиссию перед проверкой назначения.
+              </Alert>}
+              <FormFields fields={fields} values={{ start, room, members, chair }} errors={{ members: membersError, chair: chairError }}
+                disabled={pending || stale} onChange={(name, value) => {
+                  invalidatePreview()
+                  if (name === 'start') setStart(String(value))
+                  if (name === 'room') setRoom(value === '' ? '' : Number(value))
+                  if (name === 'chair') setChair(value === '' ? '' : Number(value))
+                  if (name === 'members') {
+                    const ids = value as number[]
+                    setMembers(ids)
+                    if (chair !== '' && !ids.includes(chair)) setChair('')
+                  }
+                }} />
               <FormControlLabel label="Зафиксировать назначение" control={<Checkbox checked={locked} disabled={pending || stale}
                 onChange={(_, checked) => { setLocked(checked); invalidatePreview() }} />} />
             </>}
@@ -138,7 +152,7 @@ export function AssignmentDialog({ variant, assignment, session, placement, lock
       <DialogActions>
         <Button onClick={onClose} disabled={pending}>Отмена</Button>
         {stale && <Button onClick={onReload}>Обновить вариант</Button>}
-        <Button type="submit" disabled={!resources.data || pending || stale}>Проверить правку</Button>
+        <Button type="submit" disabled={!resources.data || pending || stale || !!membersError || !!chairError}>Проверить правку</Button>
         <Button variant="contained" disabled={!preview || pending || stale} onClick={() => void submit(false)}>Сохранить назначение</Button>
       </DialogActions>
     </Box>

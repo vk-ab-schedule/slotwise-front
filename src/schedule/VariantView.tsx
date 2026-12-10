@@ -13,6 +13,7 @@ import { AssignmentDialog } from './AssignmentDialog'
 import { PublishDialog } from './PublishDialog'
 import { ScheduleCalendar } from './ScheduleCalendar'
 import { ScheduleMetrics } from './ScheduleMetrics'
+import { UnlockAssignmentDialog } from './UnlockAssignmentDialog'
 import { listAssignmentCandidates } from './repository'
 import { alternativePlacements, candidateStartsByDay } from './placementCandidates'
 import { algorithmLabels, variantLabels, type Assignment, type AssignmentCandidate, type AssignmentUpdate, type Session, type Variant } from './model'
@@ -78,6 +79,18 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
     setShowDetails(false)
     setStaleVersion(undefined)
     onReload()
+  }
+
+  const assignmentActions = editing && {
+    onClose: () => setEditing(undefined),
+    onReload: reload,
+    onStale: () => setStaleVersion(editing.variant.version),
+    onSaved: (result: AssignmentUpdate) => {
+      setEditing(undefined)
+      if (room !== 'all' && result.assignment.room?.id !== Number(room)) setRoom('all')
+      setMessage(result.assignment.locked ? 'Назначение сохранено и зафиксировано.' : editing.assignment.locked ? 'Фиксация снята.' : 'Назначение сохранено.')
+      onAssignmentSaved(result)
+    },
   }
 
   return <Stack gap={2}>
@@ -155,17 +168,9 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
     <EventDetails event={showDetails && !editing ? selected : null} zone={session.timeZone}
       onClose={() => setShowDetails(false)}
       onEdit={canChange && selected ? () => { setShowDetails(false); setEditing({ assignment: selected, variant }) } : undefined} />
-    {editing && <AssignmentDialog {...editing} session={session}
-      onClose={() => setEditing(undefined)}
-      onReload={reload}
-      onStale={() => setStaleVersion(editing.variant.version)}
-      onSaved={result => {
-        setEditing(undefined)
-        if (room !== 'all' && result.assignment.room?.id !== Number(room)) setRoom('all')
-        setMessage(result.assignment.locked ? 'Назначение сохранено и зафиксировано.' : editing.assignment.locked ? 'Фиксация снята.' : 'Назначение сохранено.')
-        onAssignmentSaved(result)
-      }}
-    />}
+    {editing && assignmentActions && (editing.lock === false
+      ? <UnlockAssignmentDialog variant={editing.variant} assignment={editing.assignment} {...assignmentActions} />
+      : <AssignmentDialog {...editing} session={session} {...assignmentActions} />)}
     {canEdit && publishing && <PublishDialog variant={variant} onClose={() => setPublishing(false)}
       onReload={() => { setPublishing(false); onReload() }}
       onPublished={published => { setPublishing(false); setMessage('Расписание опубликовано.'); onPublished(published) }}
