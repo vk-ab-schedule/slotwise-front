@@ -152,7 +152,7 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
               {selected.locked && <Chip size="small" icon={<LockOutlined />} label="Зафиксировано" />}
             </Stack>
             <Stack direction="row" flexWrap="wrap" gap={1}>
-              <Button disabled={checkingDrop} onClick={() => setShowDetails(true)}>Детали</Button>
+              <Button disabled={checkingDrop} onClick={() => setShowDetails(true)}>{selected.status === 'UNASSIGNED' ? 'Почему?' : 'Детали'}</Button>
               <Button disabled={!canMutate} onClick={() => setEditing({ assignment: selected, variant })}>Изменить назначение</Button>
               {isScheduled(selected) && <Button disabled={!canMutate}
                 onClick={() => setEditing({ assignment: selected, variant, lock: !selected.locked })}>
@@ -207,7 +207,11 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
           </TextField>
           <Typography variant="subtitle2" color={unassigned.length ? 'warning.main' : 'text.secondary'}>Неназначенные события: {unassigned.length}</Typography>
           {!!unassigned.length && <Stack sx={{ maxHeight: 260, overflowY: 'auto' }}>
-            {unassigned.map(event => <Button key={event.eventId} onClick={() => selectEvent(event)} sx={{ justifyContent: 'flex-start', textAlign: 'left' }}>{event.title}</Button>)}
+            {unassigned.map(event => <Stack key={event.eventId} direction="row" gap={0.5} alignItems="center">
+              <Button onClick={() => selectEvent(event)} sx={{ flex: 1, justifyContent: 'flex-start', textAlign: 'left', overflowWrap: 'anywhere' }}>{event.title}</Button>
+              {canEdit && <Button size="small" disabled={checkingDrop} aria-label={`Почему не назначено: ${event.title}`}
+                onClick={() => { selectEvent(event); setShowDetails(true) }}>Почему?</Button>}
+            </Stack>)}
           </Stack>}
         </Stack>
       </Paper>
