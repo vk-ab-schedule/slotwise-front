@@ -1,5 +1,6 @@
 import { Alert, Box, Button, CircularProgress, FormControl, InputLabel, MenuItem, Paper, Select, Stack, TextField, Typography } from '@mui/material'
 import { observer } from 'mobx-react-lite'
+import { Link } from 'react-router-dom'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { isMockMode } from '../api/mode'
 import { authStore } from '../auth/authStore'
@@ -192,6 +193,8 @@ const AvailabilityCalendar = observer(function AvailabilityCalendar({ session, z
   return <Box>
     <Typography color="text.secondary" variant="body2" sx={{ mb: 2.5 }}>{session.name} / {dateLabel(session.startsAt)} – {dateLabel(session.endsAt)} / {zone}</Typography>
     <Alert severity={calendar.editable ? 'info' : 'warning'} icon={false} sx={{ mb: 2, bgcolor: calendar.editable ? colors.light : colors.amberBg }}><strong>{calendar.editable ? `Сбор открыт до ${deadline}` : session.collectionStatus === 'PENDING' ? 'Сбор ещё не открыт' : 'Сбор закрыт'}</strong><br />Отметьте занятое время. Все остальные интервалы внутри рабочих часов считаются доступными.</Alert>
+    {!isMockMode() && !calendar.editable && (session.collectionStatus === 'CLOSED' || Date.parse(session.collectionEndsAt) <= Date.now()) &&
+      <Button component={Link} to={`/requests?session=${session.id}`} sx={{ mb: 2 }}>Сообщить о новой недоступности</Button>}
     {!calendar.timetableAvailable && <Alert severity="warning" sx={{ mb: 2 }}>Учебное расписание не загружено. Добавьте пары вручную как критические интервалы.</Alert>}
     {noFreeTime && <Alert severity="warning" sx={{ mb: 2 }}>Все рабочие интервалы критически заняты. Назначить события может быть невозможно.</Alert>}
     {store.error && <Alert severity="error" action={<Button onClick={() => void store.load()}>Обновить</Button>} sx={{ mb: 2 }}>{store.error}</Alert>}

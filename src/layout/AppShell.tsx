@@ -32,9 +32,9 @@ export const AppShell = observer(function AppShell() {
   const tabs = user?.role === 'ADMIN' ? [
     ['Данные вуза', '/admin/university'], ['Пользователи', '/admin/users'], ['Типы событий', '/admin/event-types'], ...(demo ? [['Эксперименты', '/admin/experiments']] : []),
   ] : user?.role === 'ORGANIZER' ? [
-    ['Сессии', '/organizer/sessions'], ['Расписание', '/organizer/schedule'], ...(demo ? [['Запросы', '/organizer/requests'], ['Что если', '/organizer/scenarios']] : []),
+    ['Сессии', '/organizer/sessions'], ['Расписание', '/organizer/schedule'], ['Запросы', '/organizer/requests'], ...(demo ? [['Что если', '/organizer/scenarios']] : []),
   ] : [
-    ['Моя занятость', '/availability'], ['Моё расписание', '/schedule'], ...(demo ? [['Мои запросы', '/requests']] : []),
+    ['Моя занятость', '/availability'], ['Моё расписание', '/schedule'], ['Мои запросы', '/requests'],
   ]
 
   return <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>

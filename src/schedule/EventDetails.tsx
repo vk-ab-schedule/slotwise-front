@@ -1,5 +1,7 @@
 import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, Typography } from '@mui/material'
-import { formatInZone } from '../availability/time'
+import { Link } from 'react-router-dom'
+import { isMockMode } from '../api/mode'
+import { formatInZone, localDate } from '../availability/time'
 import { timeRange } from './dates'
 import { personName } from '../management/types'
 import { formatLabels, place, roleLabels, type Assignment, type ScheduleEvent } from './model'
@@ -36,6 +38,11 @@ export function EventDetails({ event, zone, onClose, onEdit }: {
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>Закрыть</Button>
+        {event && 'sessionId' in event && !isMockMode() && Date.parse(event.startsAt) > Date.now() &&
+          <Button component={Link} variant="outlined"
+            to={`/requests?session=${event.sessionId}&event=${event.eventId}&day=${localDate(event.startsAt, zone)}`}>
+            Запросить перенос
+          </Button>}
         {onEdit && <Button variant="contained" onClick={onEdit}>Изменить назначение</Button>}
       </DialogActions>
     </>}
