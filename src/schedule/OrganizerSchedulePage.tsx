@@ -48,7 +48,8 @@ function ScheduleWorkspace({ session }: { session: Session }) {
     setSelected(id)
     refreshVariants()
   }, [refreshVariants])
-  const variantId = variants.data?.find(variant => variant.id === selected)?.id ?? variants.data?.[0]?.id
+  const variant = variants.data?.find(variant => variant.id === selected) ?? variants.data?.[0]
+  const variantId = variant?.id
   const reload = () => {
     configuration.reload()
     refreshVariants()
@@ -58,7 +59,9 @@ function ScheduleWorkspace({ session }: { session: Session }) {
   return <>
     <ErrorNotice error={configuration.error && `Расчёт: ${configuration.error}`} retry={configuration.reload} />
     {configuration.loading && <CircularProgress aria-label="Загрузка параметров расчёта" />}
-    {config && <CalculationPanel session={config.session} rules={config.rules} solvers={config.solvers} initialJob={config.job} onResult={selectResult} />}
+    {config && <CalculationPanel session={config.session} rules={config.rules} solvers={config.solvers} initialJob={config.job}
+      baseVariantId={variant?.status === 'DRAFT' ? variant.id : undefined} variantsLoading={variants.loading || !!variants.error}
+      onResult={selectResult} />}
     <ErrorNotice error={variants.error && `Варианты расписания: ${variants.error}`} retry={variants.reload} />
     {variants.loading && <CircularProgress aria-label="Загрузка вариантов расписания" />}
     {variants.data && (variants.data.length ? <Stack direction={{ xs: 'column', sm: 'row' }} gap={1.5}>
@@ -84,10 +87,20 @@ function LoadedVariant({ id, session, onUpdated }: { id: number; session: Sessio
   return <>
     <ErrorNotice error={state.error} retry={state.reload} />
     {state.loading && <CircularProgress aria-label="Загрузка назначений" />}
-    {state.data && <VariantView variant={state.data} session={session}
+    {state.data && <VariantView variant={state.data} session={session} refreshing={state.loading || !!state.error}
       onReload={state.reload}
       onPublished={published => { state.setData(published); onUpdated() }}
-      onAssignmentSaved={() => { state.reload(); onUpdated() }}
+      onAssignmentSaved={result => {
+        state.setData(current => current && current.version < result.variantVersion ? {
+          ...current,
+          version: result.variantVersion,
+          assignments: current.assignments.map(assignment => assignment.eventId === result.assignment.eventId ? result.assignment : assignment),
+          metrics: result.metrics,
+          issues: result.issues,
+        } : current)
+        state.reload()
+        onUpdated()
+      }}
     />}
   </>
 }

@@ -2,6 +2,8 @@ import type { Schema } from '../management/types'
 
 export type Variant = Schema['VariantResponse']
 export type Assignment = Schema['AssignmentResponse']
+export type AssignmentCandidate = Schema['AssignmentCandidate']
+export type AssignmentUpdate = Schema['AssignmentUpdateResponse']
 export type ScheduleEvent = Schema['PersonalScheduleEventResponse']
 export type Session = Schema['PlanningSessionResponse']
 export type SolveRequest = Schema['SolveRequest']

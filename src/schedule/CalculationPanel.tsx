@@ -14,6 +14,8 @@ type Props = {
   rules: Schema['SessionRulesResponse']
   solvers: Schema['SolverDescriptorResponse'][]
   initialJob: SolverJob | null
+  baseVariantId?: number
+  variantsLoading: boolean
   onResult: (id: number) => void
 }
 
@@ -25,7 +27,7 @@ const statusLabels = {
   CANCELLED: 'Расчёт отменён',
 }
 
-export function CalculationPanel({ session, rules, solvers, initialJob, onResult }: Props) {
+export function CalculationPanel({ session, rules, solvers, initialJob, baseVariantId, variantsLoading, onResult }: Props) {
   const [job, setJob] = useState(initialJob)
   const [pollError, setPollError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -58,6 +60,7 @@ export function CalculationPanel({ session, rules, solvers, initialJob, onResult
   const validSeed = seed.trim() !== '' && Number.isSafeInteger(seedNumber)
   const busy = pending !== null || activeId !== null
   const checkedInputVersion = check && !check.issues.some(issue => issue.code === 'NO_EVENTS') ? check.inputVersion : null
+  const canLaunch = !busy && !variantsLoading && !!algorithm && validLimit && validSeed && checkedInputVersion !== null
 
   async function runCheck() {
     setPending('check')
@@ -73,12 +76,13 @@ export function CalculationPanel({ session, rules, solvers, initialJob, onResult
   }
 
   async function launch() {
-    if (busy || !algorithm || !validLimit || !validSeed || checkedInputVersion === null) return
+    if (!canLaunch || !algorithm) return
     setPending('start')
     setActionError('')
     try {
       const next = await scheduleRepository.startJob(session.id, {
         algorithm, timeLimitSeconds: limitNumber, seed: seedNumber, expectedInputVersion: checkedInputVersion,
+        ...(!isMockMode() && baseVariantId !== undefined && { baseVariantId }),
       })
       setJob(next)
       setPollError('')
@@ -101,6 +105,9 @@ export function CalculationPanel({ session, rules, solvers, initialJob, onResult
       <AccordionDetails>
         <Stack gap={2} component="form" onSubmit={event => { event.preventDefault(); void launch() }}>
           {isMockMode() && <Typography variant="body2" color="text.secondary">Демо-расчёт имитирует очередь, прогресс и создание черновика. Правила и список событий берутся из текущей сессии.</Typography>}
+          {!isMockMode() && baseVariantId !== undefined && <Typography variant="body2" color="text.secondary">
+            Расчёт использует черновик №{baseVariantId} и сохраняет зафиксированные в нём назначения.
+          </Typography>}
           <Stack direction={{ xs: 'column', sm: 'row' }} gap={2}>
             <TextField select label="Алгоритм" value={algorithm} onChange={event => setAlgorithm(event.target.value as typeof algorithm)} disabled={busy} sx={{ minWidth: 140 }}>
               {solvers.map(solver => <MenuItem key={solver.algorithm} value={solver.algorithm} disabled={!solver.available}>{solver.name}</MenuItem>)}
@@ -116,7 +123,7 @@ export function CalculationPanel({ session, rules, solvers, initialJob, onResult
           </Alert>}
           <Stack direction="row" gap={1} flexWrap="wrap">
             <Button variant="outlined" disabled={busy} onClick={() => void runCheck()}>{pending === 'check' ? 'Проверяем…' : 'Проверить данные'}</Button>
-            <Button type="submit" variant="contained" disabled={busy || checkedInputVersion === null || !algorithm || !validLimit || !validSeed}>
+            <Button type="submit" variant="contained" disabled={!canLaunch}>
               {pending === 'start' ? 'Запускаем…' : check && (check.issues.length || check.incompleteData) ? 'Запустить с предупреждениями' : 'Запустить расчёт'}
             </Button>
           </Stack>
