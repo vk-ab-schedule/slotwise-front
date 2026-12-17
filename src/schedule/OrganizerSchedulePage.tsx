@@ -1,6 +1,6 @@
 import { Alert, Button, CircularProgress, MenuItem, Stack, TextField } from '@mui/material'
 import { useCallback, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ErrorNotice, PageHeading, useLoad } from '../management/components'
 import { CalculationPanel } from './CalculationPanel'
 import { dayLabel } from './dates'
@@ -29,6 +29,7 @@ export function OrganizerSchedulePage() {
               {sessions.data.map(session => <MenuItem key={session.id} value={session.id}>{session.name}</MenuItem>)}
             </TextField>
             {session && <Button component={Link} to={`/organizer/sessions/${session.id}/rules`}>Правила сессии</Button>}
+            {session && <Button component={Link} to={`/organizer/requests?session=${session.id}`}>Запросы на перенос</Button>}
           </Stack>
       )}
       {!session && sessions.data && id !== undefined && <Alert severity="error">Сессия не найдена или недоступна.</Alert>}
@@ -38,6 +39,9 @@ export function OrganizerSchedulePage() {
 }
 
 function ScheduleWorkspace({ session }: { session: Session }) {
+  const [params] = useSearchParams()
+  const request = Number(params.get('request'))
+  const requestId = Number.isSafeInteger(request) && request > 0 ? request : undefined
   const loadConfig = useCallback(() => loadWorkspaceConfig(session.id), [session.id])
   const configuration = useLoad(loadConfig)
   const [selected, setSelected] = useState<number>()
@@ -50,6 +54,7 @@ function ScheduleWorkspace({ session }: { session: Session }) {
   }, [refreshVariants])
   const variant = variants.data?.find(variant => variant.id === selected) ?? variants.data?.[0]
   const variantId = variant?.id
+  const publishedId = variants.data?.find(item => item.status === 'PUBLISHED')?.id
   const reload = () => {
     configuration.reload()
     refreshVariants()
@@ -61,6 +66,7 @@ function ScheduleWorkspace({ session }: { session: Session }) {
     {configuration.loading && <CircularProgress aria-label="Загрузка параметров расчёта" />}
     {config && <CalculationPanel session={config.session} rules={config.rules} solvers={config.solvers} initialJob={config.job}
       baseVariantId={variant?.status === 'DRAFT' ? variant.id : undefined} variantsLoading={variants.loading || !!variants.error}
+      publishedId={publishedId} requestId={requestId}
       onResult={selectResult} />}
     <ErrorNotice error={variants.error && `Варианты расписания: ${variants.error}`} retry={variants.reload} />
     {variants.loading && <CircularProgress aria-label="Загрузка вариантов расписания" />}
@@ -72,7 +78,8 @@ function ScheduleWorkspace({ session }: { session: Session }) {
       </TextField>
       <Button onClick={reload}>Обновить данные</Button>
     </Stack> : <Alert severity="info" action={<Button onClick={reload}>Обновить</Button>}>У сессии ещё нет вариантов. Проверьте данные и запустите расчёт.</Alert>)}
-    {variantId !== undefined && <LoadedVariant key={variantId} id={variantId} session={currentSession} onUpdated={refreshVariants} />}
+    {variantId !== undefined && <LoadedVariant key={variantId} id={variantId} session={currentSession}
+      publishedId={variants.error || variants.loading ? undefined : publishedId} onUpdated={refreshVariants} />}
   </>
 }
 
@@ -81,13 +88,13 @@ async function loadWorkspaceConfig(id: number) {
   return { ...config, solvers, job }
 }
 
-function LoadedVariant({ id, session, onUpdated }: { id: number; session: Session; onUpdated: () => void }) {
+function LoadedVariant({ id, session, publishedId, onUpdated }: { id: number; session: Session; publishedId?: number; onUpdated: () => void }) {
   const load = useCallback(() => scheduleRepository.getVariant(id), [id])
   const state = useLoad(load, true)
   return <>
     <ErrorNotice error={state.error} retry={state.reload} />
     {state.loading && <CircularProgress aria-label="Загрузка назначений" />}
-    {state.data && <VariantView variant={state.data} session={session} refreshing={state.loading || !!state.error}
+    {state.data && <VariantView variant={state.data} session={session} publishedId={publishedId} refreshing={state.loading || !!state.error}
       onReload={state.reload}
       onPublished={published => { state.setData(published); onUpdated() }}
       onAssignmentSaved={result => {

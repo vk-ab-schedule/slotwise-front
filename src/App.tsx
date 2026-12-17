@@ -19,6 +19,7 @@ import { SessionRules } from './management/SessionRules'
 import { isMockMode } from './api/mode'
 import { OrganizerSchedulePage } from './schedule/OrganizerSchedulePage'
 import { PersonalSchedulePage } from './schedule/PersonalSchedulePage'
+import { RequestsPage } from './requests/RequestsPage'
 
 const Home = observer(function Home() {
   const role = authStore.user?.role
@@ -38,6 +39,8 @@ export const App = observer(function App() {
       <Route path="/" element={<Protected><Home /></Protected>} />
       <Route path="/availability" element={<Protected><AvailabilityPage /></Protected>} />
       <Route path="/schedule" element={<Protected><PersonalSchedulePage /></Protected>} />
+      <Route path="/requests" element={<Protected>{isMockMode() ? <MockupPage screenId="3:559" /> : <RequestsPage />}</Protected>} />
+      <Route path="/organizer/requests" element={<Protected><RoleGate role="ORGANIZER">{isMockMode() ? <MockupPage screenId="4:1107" /> : <RequestsPage organizer />}</RoleGate></Protected>} />
       <Route path="/organizer/sessions" element={<Protected><RoleGate role="ORGANIZER"><SessionsPage /></RoleGate></Protected>} />
       <Route path="/organizer/sessions/new" element={<Protected><RoleGate role="ORGANIZER"><NewSessionPage /></RoleGate></Protected>} />
       <Route path="/organizer/sessions/:id" element={<Protected><RoleGate role="ORGANIZER"><SessionDetailPage tab="parameters" /></RoleGate></Protected>} />
@@ -51,8 +54,6 @@ export const App = observer(function App() {
       <Route path="/admin/users" element={<Protected><RoleGate role="ADMIN"><UniversityPage users /></RoleGate></Protected>} />
       <Route path="/admin/event-types" element={<Protected><RoleGate role="ADMIN"><EventTypesPage /></RoleGate></Protected>} />
       {isMockMode() && <>
-        <Route path="/requests" element={<Protected><MockupPage screenId="3:559" /></Protected>} />
-        <Route path="/organizer/requests" element={<Protected><MockupPage screenId="4:1107" /></Protected>} />
         <Route path="/organizer/scenarios" element={<Protected><MockupPage screenId="4:1288" /></Protected>} />
         <Route path="/admin/experiments" element={<Protected><MockupPage screenId="5:544" /></Protected>} />
         <Route path="/screens" element={<Protected><ScreenIndex /></Protected>} />
