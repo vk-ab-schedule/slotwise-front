@@ -220,7 +220,7 @@ export interface paths {
         post?: never;
         /**
          * Delete equipment record
-         * @description Reject records used by events; offer deactivation instead (UX-23).
+         * @description Reject equipment referenced by rooms, event types or events.
          */
         delete: operations["deleteUniversityEquipment"];
         options?: never;
@@ -422,7 +422,7 @@ export interface paths {
         post?: never;
         /**
          * Delete timetable record
-         * @description Reject records used by events; offer deactivation instead (UX-23).
+         * @description Remove the busy interval and invalidate affected planning sessions.
          */
         delete: operations["deleteUniversityTimetableEntry"];
         options?: never;
@@ -505,7 +505,7 @@ export interface paths {
         put?: never;
         /**
          * Create an event template
-         * @description ADMIN. Defines default participants, commission, equipment and predecessor types. Dependencies must reference existing types and must not form cycles.
+         * @description ADMIN. Defines default participants, commission, equipment and predecessor types. Dependencies must reference existing types. A cycle returns 400 with its type IDs in cycle.
          */
         post: operations["createEventType"];
         delete?: never;
@@ -528,13 +528,13 @@ export interface paths {
         get: operations["getEventType"];
         /**
          * Replace an event template
-         * @description ADMIN. Replaces template fields and relations. Existing events retain their copied values. Cyclic dependencies are rejected; a stale version returns 409.
+         * @description ADMIN. Replaces template fields and relations. Existing events retain their copied values. A dependency cycle returns 400 with its type IDs in cycle. A stale version returns 409.
          */
         put: operations["updateEventType"];
         post?: never;
         /**
          * Delete an unused event template
-         * @description ADMIN. A stale version or a template referenced by events returns 409; set active=false to hide a template that is in use.
+         * @description ADMIN. A stale version or a template referenced by events or dependencies returns 409. set active=false to hide a template that is in use.
          */
         delete: operations["deleteEventType"];
         options?: never;
@@ -562,6 +562,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/{id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stream calculation status and progress
+         * @description ORGANIZER owner only; inaccessible jobs return 404. Each named job event contains a JSON SolverJobResponse, the same shape as getSolverJob. A subscriber receives the current snapshot, then updates including quality and the terminal result. Close EventSource after COMPLETED, FAILED or CANCELLED. The stream closes if the login session expires or is revoked. A client with a valid session can reconnect after timeout and receive a fresh snapshot.
+         */
+        get: operations["streamSolverJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/schedule": {
         parameters: {
             query?: never;
@@ -574,6 +594,26 @@ export interface paths {
          * @description STUDENT or TEACHER. Identity comes exclusively from the authenticated session; no user override exists. Requires UTC instant boundaries from and to, with from < to; selects events overlapping [from, to) from current published variants across participating sessions. Includes commission participation, changed-event markers, event format, resource and participant names with roles in the event. Times are instants, displayed in the returned user timeZone. Exposes no other person's private availability or credentials. Drafts, superseded variants and unassigned events are excluded. No assignments yields an empty events list, not an error.
          */
         get: operations["getPersonalSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/schedule.ics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download my published calendar as iCalendar
+         * @description STUDENT or TEACHER. Exports the authenticated person's published assignments overlapping [from, to), including commission participation. Requires instant boundaries with from < to. Event times are UTC and event UIDs remain stable after republication. The file is a snapshot. Re-import behavior, including updating events or creating duplicates, depends on the calendar client.
+         */
+        get: operations["exportPersonalSchedule"];
         put?: never;
         post?: never;
         delete?: never;
@@ -674,6 +714,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{id}/change-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List change requests
+         * @description The session owner sees all requests. A participant sees only their own requests. Affected events reflect the current publication.
+         */
+        get: operations["listChangeRequests"];
+        put?: never;
+        /**
+         * Report new unavailability
+         * @description Returns an existing pending request for the same participant and period, or creates a new request. Returns 409 PUBLICATION_CHANGED if a new variant was published after the preview. Does not change the publication.
+         */
+        post: operations["createChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{id}/change-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Accept or reject a pending request
+         * @description Only the session owner can decide a pending request at the expected version. Accepting registers critical unavailability and increments inputVersion. The publication remains in effect.
+         */
+        patch: operations["decideChangeRequest"];
+        trace?: never;
+    };
+    "/api/sessions/{id}/change-requests/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview affected published events
+         * @description After collection closes, select an upcoming published event or supply a period. Only the caller's current published assignments are considered, including commission membership. Pass the returned publishedVariantId as expectedPublishedVariantId when submitting.
+         */
+        post: operations["previewChangeRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{id}/collection": {
         parameters: {
             query?: never;
@@ -709,7 +813,7 @@ export interface paths {
         put?: never;
         /**
          * Закрыть сбор досрочно
-         * @description Manual close preserves answers. Does not launch solving automatically in MVP (D-15).
+         * @description Preserves answers and queues a calculation with session defaults when there are complete events. The response exposes automaticSolveJobId for status and SSE.
          */
         post: operations["closeCollection"];
         delete?: never;
@@ -897,7 +1001,7 @@ export interface paths {
         put?: never;
         /**
          * Queue a manual calculation
-         * @description ORGANIZER owner only. A mismatched input version returns 409 STALE_INPUT_VERSION, and an unavailable algorithm returns 409 SOLVER_UNAVAILABLE. Returns any active job of the session first. Otherwise it reuses a completed job for the same input, algorithm, parameters and base variant version, or queues a new one. A new run records whether collection was open or responses were missing at launch. Any signed seed is valid. The optional baseVariantId must belong to the session (404 VARIANT_NOT_FOUND). Its assignments provide the S5 baseline and its locks remain in the new draft. Conflicting locks return 409 PINNED_CONFLICT with issues. Poll getSolverJob for progress and quality. A valid solution creates a draft; a run without a solution completes with NO_SOLUTION. Publication is a separate operation.
+         * @description ORGANIZER owner only. A mismatched input version returns 409 STALE_INPUT_VERSION, and an unavailable algorithm returns 409 SOLVER_UNAVAILABLE. Returns an active job of the session first. Otherwise it reuses a completed job for the same input, algorithm, parameters and base variant version, or queues a new one. A new run records whether collection was open or responses were missing at launch. Any signed seed is valid. The optional baseVariantId must belong to the session (404 VARIANT_NOT_FOUND). Its assignments provide the S5 baseline and its locks remain in the new draft. Conflicting locks return 409 PINNED_CONFLICT with issues. Poll getSolverJob for progress and quality. A valid solution creates a draft; a run without a solution completes with NO_SOLUTION. Publication is a separate operation.
          */
         post: operations["solveSession"];
         delete?: never;
@@ -1230,7 +1334,7 @@ export interface paths {
         };
         /**
          * Get the complete schedule variant
-         * @description ORGANIZER owner only; inaccessible variants return 404. Returns every assignment, including complete events added after a draft was calculated, as UNASSIGNED. Returns both versions, locks, participant names, resources, commissions, metrics, input provenance and basic explanations. Metrics come from the shared validator, not a solver's self-evaluation. Explanations are limited precheck diagnostics and do not claim a unique cause. Stale data and missing respondents are explicit. FEASIBLE does not claim optimality; bound and gap are null when unknown.
+         * @description ORGANIZER owner only; inaccessible variants return 404. Returns every assignment, including complete events added after a draft was calculated, as UNASSIGNED. Returns both versions, locks, participant names, resources, commissions, metrics, input provenance and basic explanations. Metrics come from the shared validator. Unassigned events may include basic prechecks and CP-SAT suggestions verified with the other placements fixed, regardless of which solver produced the variant. CPSAT_DIAGNOSTICS_INCOMPLETE marks events whose diagnostic search did not finish. CPSAT_NO_EXPLANATION marks a finished search with no precheck issue or verified suggestion. Stale data and missing respondents are explicit. FEASIBLE does not claim optimality; bound and gap are null when unknown.
          */
         get: operations["getVariant"];
         put?: never;
@@ -1281,6 +1385,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/variants/{id}/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compare a variant against a base variant
+         * @description ORGANIZER owner only; inaccessible variants or a base variant from another session return 404. When base is omitted, uses the variant's own baseVariantId (400 BASE_VARIANT_REQUIRED if the variant has none). Reports summary counts, metric deltas, affected account IDs and changed events (MOVED with changedFields TIME/ROOM/COMMISSION/CHAIR/PARTICIPANTS, ASSIGNED, UNASSIGNED), including before/after participant rosters. Set includeUnchanged=true to also include unchanged events.
+         */
+        get: operations["getVariantDiff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/variants/{id}/publish": {
         parameters: {
             query?: never;
@@ -1295,6 +1419,46 @@ export interface paths {
          * @description ORGANIZER owner only. Publishes the entire validated DRAFT variant atomically and marks the previous publication SUPERSEDED. No subset of assignments can be selected. Checks expectedVersion (409 STALE_VARIANT_VERSION on a concurrent edit; 409 VARIANT_NOT_DRAFT for a superseded variant). Hard violations block publication with 422 HARD_VIOLATIONS, regardless of confirmation flags. confirmUnassigned and confirmStaleData must both be explicitly supplied; each must be true when the corresponding condition exists, otherwise 422 UNASSIGNED_NOT_CONFIRMED lists unassigned events and STALE_DATA_NOT_CONFIRMED requests stale-data confirmation. Unassigned events remain visible in the published variant. Repeating publication of the current published variant has no additional effect. Participants see only the current publication; published assignments cannot be edited.
          */
         post: operations["publishVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/variants/{id}/reschedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a rescheduling calculation
+         * @description ORGANIZER owner only; inaccessible variants return 404. In PARTIAL mode all unaffected assignments stay pinned (H9) while affected, unassigned and explicitly requested events are re-placed. In MIN_CHANGES mode only explicitly locked events (and, when freezeUnaffectedDays is true, baseline assignments on unaffected days) stay pinned while the solver minimizes changes against the base variant via S5. In both modes only originally locked events stay locked in the resulting draft. Checks expectedInputVersion (409 STALE_INPUT_VERSION), algorithm availability (409 SOLVER_UNAVAILABLE), and locked conflicts (409 PINNED_CONFLICT with issues). Returns an active or matching completed job, or queues a new one. Poll getSolverJob for progress; the base variant is not modified.
+         */
+        post: operations["rescheduleVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/variants/{id}/reschedule/affected": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview events affected by partial rescheduling
+         * @description ORGANIZER owner only; inaccessible variants return 404. Compares the variant against current session data and reports events that must be re-placed (unassigned, newly added, violating hard constraints, or explicitly requested via eventIds), events that stay pinned, detected hard violations, and any conflicts on locked events that must be unlocked first. Does not modify data or start a job.
+         */
+        get: operations["getRescheduleAffected"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1333,6 +1497,15 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name: string;
+        };
+        AffectedEvent: {
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            eventId?: number;
+            /** Format: date-time */
+            startsAt: string;
+            title: string;
         };
         ApiIssue: {
             accountIds: number[];
@@ -1405,6 +1578,16 @@ export interface components {
              */
             version: number;
         };
+        AssignmentSnapshot: {
+            commissionMembers: components["schemas"]["ScheduleCommissionMemberResponse"][];
+            /** Format: date-time */
+            endsAt: string | null;
+            participants: components["schemas"]["ScheduleParticipantResponse"][];
+            room: components["schemas"]["ScheduleRoomResponse"] | null;
+            /** Format: date-time */
+            startsAt: string | null;
+            status: components["schemas"]["AssignmentStatus"];
+        };
         /** @enum {string} */
         AssignmentStatus: "ASSIGNED" | "UNASSIGNED";
         /** @description Complete editable assignment. Conditional time/resource/commission checks belong to the domain validator (422), alongside hard constraints; field validation returns 400. */
@@ -1467,7 +1650,72 @@ export interface components {
             /** Format: int64 */
             expectedVersion: number;
         };
+        /** @enum {string} */
+        ChangedField: "TIME" | "ROOM" | "COMMISSION" | "CHAIR" | "PARTICIPANTS";
+        /** @enum {string} */
+        ChangeKind: "MOVED" | "ASSIGNED" | "UNASSIGNED" | "UNCHANGED";
+        ChangeRequestDecision: {
+            comment: string;
+            /** Format: int64 */
+            expectedVersion: number;
+            status: components["schemas"]["Decision"];
+        };
+        ChangeRequestInput: {
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: int64 */
+            eventId?: number;
+            reason: string;
+            /** Format: date-time */
+            startsAt?: string;
+        };
+        ChangeRequestPreview: {
+            affectedEvents: components["schemas"]["AffectedEvent"][];
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        ChangeRequestResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            decidedAt: string | null;
+            decisionComment: string | null;
+            /** Format: int64 */
+            eventId: number | null;
+            /** Format: int64 */
+            id?: number;
+            period: components["schemas"]["ChangeRequestPreview"];
+            reason: string;
+            /** Format: int64 */
+            requesterId?: number;
+            requesterName: string;
+            /** Format: int64 */
+            sessionId?: number;
+            status: components["schemas"]["ChangeRequestStatus"];
+            /** Format: int64 */
+            version?: number;
+        };
+        /** @enum {string} */
+        ChangeRequestStatus: "PENDING" | "ACCEPTED" | "REJECTED";
+        ChangeRequestSubmission: {
+            /** Format: date-time */
+            endsAt?: string;
+            /** Format: int64 */
+            eventId?: number;
+            /** Format: int64 */
+            expectedPublishedVariantId: number;
+            reason: string;
+            /** Format: date-time */
+            startsAt?: string;
+        };
         CollectionResponse: {
+            /**
+             * Format: int64
+             * @description Job created or reused when collection closed, if a calculation was requested
+             */
+            automaticSolveJobId: number | null;
             /** Format: date-time */
             endsAt: string;
             /** Format: int64 */
@@ -1603,6 +1851,37 @@ export interface components {
         };
         /** @enum {string} */
         DayOfWeek: "MONDAY" | "TUESDAY" | "WEDNESDAY" | "THURSDAY" | "FRIDAY" | "SATURDAY" | "SUNDAY";
+        /** @enum {string} */
+        Decision: "ACCEPTED" | "REJECTED";
+        DiffSummary: {
+            /** Format: int32 */
+            affectedPeopleCount?: number;
+            /** Format: int32 */
+            movedEvents?: number;
+            /** Format: int32 */
+            newlyAssignedEvents?: number;
+            /** Format: int64 */
+            penaltyDelta?: number;
+            /** Format: int32 */
+            totalEvents?: number;
+            /** Format: int32 */
+            unassignedDelta?: number;
+            /** Format: int32 */
+            unassignedEvents?: number;
+            /** Format: int32 */
+            unchangedEvents?: number;
+        };
+        EventDiff: {
+            affectedAccountIds: number[];
+            after: components["schemas"]["AssignmentSnapshot"] | null;
+            before: components["schemas"]["AssignmentSnapshot"] | null;
+            changedFields: components["schemas"]["ChangedField"][];
+            /** Format: int64 */
+            eventId?: number;
+            format: components["schemas"]["EventFormat"];
+            kind: components["schemas"]["ChangeKind"];
+            title: string;
+        };
         /** @enum {string} */
         EventFormat: "ONSITE" | "ONLINE" | "HYBRID";
         /** @enum {string} */
@@ -1998,6 +2277,15 @@ export interface components {
             /** Format: int64 */
             sessionId: number;
         };
+        PublishedChangeRequestPreview: {
+            affectedEvents: components["schemas"]["AffectedEvent"][];
+            /** Format: date-time */
+            endsAt: string;
+            /** Format: int64 */
+            publishedVariantId: number;
+            /** Format: date-time */
+            startsAt: string;
+        };
         /** @description Whole-variant publication only. Both confirmation flags must be explicitly supplied, even when false; they never override hard constraints. */
         PublishVariantRequest: {
             /** @description Must be true when the input snapshot is stale */
@@ -2011,6 +2299,37 @@ export interface components {
             /** @description Opaque revision returned by GET, compared atomically before replacement */
             expectedRevision: string;
             intervals: components["schemas"]["IntervalRequest"][];
+        };
+        RescheduleAffectedResponse: {
+            affectedEventIds?: number[];
+            /** Format: int64 */
+            inputVersion?: number;
+            issues?: components["schemas"]["ApiIssue"][];
+            lockedConflicts?: components["schemas"]["ApiIssue"][];
+            pinnedEventIds?: number[];
+            /** Format: int64 */
+            sessionId?: number;
+            /** Format: int64 */
+            variantId?: number;
+        };
+        /** @enum {string} */
+        RescheduleMode: "PARTIAL" | "MIN_CHANGES";
+        RescheduleRequest: {
+            algorithm: components["schemas"]["SolverAlgorithm"];
+            /** @description Optional additional event IDs to reschedule besides automatically detected affected events */
+            eventIds?: number[];
+            /** Format: int64 */
+            expectedInputVersion: number;
+            /** @description In MIN_CHANGES mode, pin baseline assignments on days that have no affected events */
+            freezeUnaffectedDays?: boolean;
+            mode: components["schemas"]["RescheduleMode"];
+            /**
+             * Format: int64
+             * @description Explicit signed seed; negative values are valid
+             */
+            seed: number;
+            /** Format: int32 */
+            timeLimitSeconds: number;
         };
         /** @enum {string} */
         ResponseStatus: "NOT_RESPONDED" | "SUBMITTED";
@@ -2150,10 +2469,7 @@ export interface components {
         SetAccountPasswordRequest: {
             /** Format: int64 */
             expectedVersion: number;
-            /**
-             * Format: password
-             * @description At most 72 bytes in UTF-8.
-             */
+            /** Format: password */
             password: string;
         };
         SetAccountRoleRequest: {
@@ -2321,7 +2637,7 @@ export interface components {
             externalId: string;
             firstName: string;
             lastName: string;
-            /** @description Spring {bcrypt} hash. Unsupported hashes are reported for the individual account. Omit to create an account without login or keep its existing hash. */
+            /** @description Spring {bcrypt} or {bcrypt-sha256} hash. Unsupported hashes are reported for the individual account. Omit to create an account without login or keep its existing hash. */
             passwordHash?: string;
             patronymic?: string | null;
             role: components["schemas"]["AccountRole"];
@@ -2602,6 +2918,17 @@ export interface components {
             externalId?: string | null;
             name: string;
             online: boolean;
+        };
+        VariantDiffResponse: {
+            affectedAccountIds: number[];
+            /** Format: int64 */
+            baseVariantId?: number;
+            events: components["schemas"]["EventDiff"][];
+            /** Format: int64 */
+            sessionId?: number;
+            summary: components["schemas"]["DiffSummary"];
+            /** Format: int64 */
+            variantId?: number;
         };
         /** @description Full variant with snapshot provenance, solver parameters, metrics, every assignment and limited basic diagnostics. Published and superseded variants are immutable. */
         VariantResponse: {
@@ -3563,15 +3890,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     updateUniversityDiscipline: {
@@ -3654,15 +3972,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3755,15 +4064,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     createUniversityEquipment: {
@@ -3844,15 +4144,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3949,15 +4240,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteUniversityEquipment: {
@@ -4034,15 +4316,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4130,15 +4403,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4235,15 +4499,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteUniversityGroup: {
@@ -4322,15 +4577,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4515,15 +4761,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     updateUniversityRoom: {
@@ -4613,15 +4850,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteUniversityRoom: {
@@ -4700,15 +4928,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4803,15 +5022,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteUniversitySupervision: {
@@ -4889,15 +5099,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4992,15 +5193,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteUniversityTeaching: {
@@ -5077,15 +5269,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5173,15 +5356,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5278,15 +5452,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteUniversityTimetableEntry: {
@@ -5363,15 +5528,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -5751,15 +5907,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     getEventType: {
@@ -5934,15 +6081,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     deleteEventType: {
@@ -6028,15 +6166,6 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
-            /** @description Contract stub; business operation is not implemented */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ApiProblem"];
-                };
-            };
         };
     };
     getSolverJob: {
@@ -6057,6 +6186,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SolverJobResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    streamSolverJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Server-sent job events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
                 };
             };
             /** @description Invalid JSON, parameters or DTO fields */
@@ -6173,6 +6387,94 @@ export interface operations {
                 };
             };
             /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    exportPersonalSchedule: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 iCalendar attachment */
+            200: {
+                headers: {
+                    /** @description Attachment named slotwise-schedule.ics */
+                    "Content-Disposition"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/calendar": string;
+                };
+            };
+            /** @description Returns INVALID_SCHEDULE_RANGE when from >= to. Missing or malformed date parameters return INVALID_REQUEST. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description NO_PUBLISHED_EVENTS: the authenticated person has no published assignments in the requested period. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6753,6 +7055,368 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BusyCalendarResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    listChangeRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestResponse"][];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    createChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestSubmission"];
+            };
+        };
+        responses: {
+            /** @description Existing pending request */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestResponse"];
+                };
+            };
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    decideChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+                requestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestDecision"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeRequestResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    previewChangeRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeRequestInput"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublishedChangeRequestPreview"];
                 };
             };
             /** @description Invalid JSON, parameters or DTO fields */
@@ -10225,6 +10889,94 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ApiProblem"];
                 };
             };
+        };
+    };
+    getVariantDiff: {
+        parameters: {
+            query?: {
+                base?: number;
+                includeUnchanged?: boolean;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariantDiffResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
             /** @description Contract stub; business operation is not implemented */
             501: {
                 headers: {
@@ -10258,6 +11010,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VariantResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    rescheduleVariant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RescheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SolverJobResponse"];
+                };
+            };
+            /** @description Invalid JSON, parameters or DTO fields */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Authentication required or credentials rejected */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Insufficient permissions or invalid CSRF token */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Resource not found or not accessible */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Concurrent modification, duplicate or invalid current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Domain constraints violated; see issues */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ApiProblem"];
+                };
+            };
+        };
+    };
+    getRescheduleAffected: {
+        parameters: {
+            query?: {
+                eventIds?: number[];
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RescheduleAffectedResponse"];
                 };
             };
             /** @description Invalid JSON, parameters or DTO fields */
