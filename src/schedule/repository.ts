@@ -49,6 +49,24 @@ const scheduleApi = {
 
 export const scheduleRepository = isMockMode() ? scheduleDemo : scheduleApi
 
+export async function getRescheduleAffected(id: number, eventIds: number[]) {
+  const { inputVersion, affectedEventIds, pinnedEventIds, issues, lockedConflicts } =
+    await api('get', '/api/variants/{id}/reschedule/affected', { path: { id }, query: { eventIds } })
+  if (inputVersion === undefined || !affectedEventIds || !pinnedEventIds || !issues || !lockedConflicts) {
+    throw new Error('Сервер вернул неполные данные для предпросмотра перестроения.')
+  }
+  return { inputVersion, affectedEventIds, pinnedEventIds, issues, lockedConflicts }
+}
+
+export async function startReschedule(sessionId: number, id: number, body: Schema['RescheduleRequest']) {
+  const job = await api('post', '/api/variants/{id}/reschedule', { path: { id }, body })
+  sessionStorage.setItem(jobKey(sessionId), String(job.id))
+  return job
+}
+
+export const getVariantDiff = (id: number, base: number) =>
+  api('get', '/api/variants/{id}/diff', { path: { id }, query: { base } })
+
 export const publishVariant = (id: number, body: Schema['PublishVariantRequest']) =>
   api('post', '/api/variants/{id}/publish', { path: { id }, body })
 

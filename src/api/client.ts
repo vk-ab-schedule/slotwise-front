@@ -5,6 +5,7 @@ const http = axios.create({
   withCredentials: true,
   withXSRFToken: true,
   headers: { Accept: 'application/json, application/problem+json' },
+  paramsSerializer: { indexes: null },
   timeout: 15_000,
 })
 

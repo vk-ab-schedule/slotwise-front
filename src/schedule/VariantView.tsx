@@ -14,6 +14,7 @@ import { PublishDialog } from './PublishDialog'
 import { ScheduleCalendar } from './ScheduleCalendar'
 import { ScheduleMetrics } from './ScheduleMetrics'
 import { UnlockAssignmentDialog } from './UnlockAssignmentDialog'
+import { VariantComparison } from './VariantComparison'
 import { listAssignmentCandidates, previewAssignmentPlacement } from './repository'
 import { alternativePlacements, candidateStartsByDay, dropStart } from './placementCandidates'
 import { algorithmLabels, variantLabels, type Assignment, type AssignmentCandidate, type AssignmentUpdate, type Session, type Variant } from './model'
@@ -23,8 +24,8 @@ const teachers = (assignment: Assignment) => [
   ...assignment.commissionMembers,
 ]
 
-export function VariantView({ variant, session, refreshing, onPublished, onAssignmentSaved, onReload }: {
-  variant: Variant; session: Session; refreshing: boolean
+export function VariantView({ variant, session, publishedId, refreshing, onPublished, onAssignmentSaved, onReload }: {
+  variant: Variant; session: Session; publishedId?: number; refreshing: boolean
   onPublished: (published: Variant) => void; onAssignmentSaved: (result: AssignmentUpdate) => void; onReload: () => void
 }) {
   const [room, setRoom] = useState('all')
@@ -143,6 +144,7 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
       Черновик изменился. Обновите вариант перед новой правкой.
     </Alert>}
     <ScheduleMetrics variant={variant} />
+    {canEdit && publishedId !== undefined && <VariantComparison key={publishedId} variant={variant} base={publishedId} zone={zone} />}
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 255px' }, gap: 2, alignItems: 'start' }}>
       <Stack gap={1.5} sx={{ minWidth: 0 }}>
         {canEdit && selected && <Paper sx={{ p: 1.5 }}>
