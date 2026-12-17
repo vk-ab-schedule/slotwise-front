@@ -42,3 +42,19 @@ export async function api<P extends Path, M extends Method<P>>(
   }
   return response.data
 }
+
+const calendarPath = '/api/me/schedule.ics'
+type CalendarOperation = paths[typeof calendarPath]['get']
+type CalendarText = CalendarOperation['responses'][200]['content']['text/calendar']
+
+export async function readPersonalCalendar(query: NonNullable<Parameter<CalendarOperation, 'query'>>) {
+  const response = await http.get<CalendarText>(calendarPath, {
+    params: query, headers: { Accept: 'text/calendar, application/problem+json' },
+  })
+  const calendar = response.data
+  if (!/^text\/calendar(?:\s*;|$)/i.test(String(response.headers['content-type'])) ||
+    typeof calendar !== 'string' || !/^BEGIN:VCALENDAR\r?\n/i.test(calendar) || !/\r?\nEND:VCALENDAR\s*$/i.test(calendar)) {
+    throw new Error('Сервер вернул файл в неожиданном формате.')
+  }
+  return /^BEGIN:VEVENT\r?$/im.test(calendar) ? calendar : null
+}
