@@ -46,11 +46,17 @@ export async function api<P extends Path, M extends Method<P>>(
 const calendarPath = '/api/me/schedule.ics'
 type CalendarOperation = paths[typeof calendarPath]['get']
 type CalendarText = CalendarOperation['responses'][200]['content']['text/calendar']
+type CalendarProblem = CalendarOperation['responses'][404]['content']['application/problem+json']
 
 export async function readPersonalCalendar(query: NonNullable<Parameter<CalendarOperation, 'query'>>) {
   const response = await http.get<CalendarText>(calendarPath, {
     params: query, headers: { Accept: 'text/calendar, application/problem+json' },
+  }).catch((error: unknown) => {
+    if (axios.isAxiosError<CalendarProblem>(error) && error.response?.status === 404 &&
+      error.response.data?.code === 'NO_PUBLISHED_EVENTS') return null
+    throw error
   })
+  if (response === null) return null
   const calendar = response.data
   if (!/^text\/calendar(?:\s*;|$)/i.test(String(response.headers['content-type'])) ||
     typeof calendar !== 'string' || !/^BEGIN:VCALENDAR\r?\n/i.test(calendar) || !/\r?\nEND:VCALENDAR\s*$/i.test(calendar)) {

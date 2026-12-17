@@ -2,7 +2,10 @@ import { beforeEach, expect, it, vi } from 'vitest'
 import { api, readPersonalCalendar } from './client'
 
 const http = vi.hoisted(() => ({ get: vi.fn(), request: vi.fn() }))
-vi.mock('axios', () => ({ default: { create: () => http } }))
+vi.mock('axios', async importOriginal => {
+  const { default: axios } = await importOriginal<typeof import('axios')>()
+  return { default: { create: () => http, isAxiosError: axios.isAxiosError } }
+})
 
 const range = { from: '2026-06-14T21:00:00Z', to: '2026-06-21T21:00:00Z' }
 
@@ -25,6 +28,16 @@ it('distinguishes an empty calendar from a wrong-format response', async () => {
   await expect(readPersonalCalendar(range)).resolves.toBeNull()
   await expect(readPersonalCalendar(range)).rejects.toThrow('в неожиданном формате')
   await expect(readPersonalCalendar(range)).rejects.toThrow('в неожиданном формате')
+})
+
+it('treats the server empty-period problem as an empty result and propagates other failures', async () => {
+  const missingRoute = { isAxiosError: true, response: { status: 404, data: { code: 'NOT_FOUND' } } }
+  http.get
+    .mockRejectedValueOnce({ isAxiosError: true, response: { status: 404, data: { code: 'NO_PUBLISHED_EVENTS' } } })
+    .mockRejectedValueOnce(missingRoute)
+
+  await expect(readPersonalCalendar(range)).resolves.toBeNull()
+  await expect(readPersonalCalendar(range)).rejects.toBe(missingRoute)
 })
 
 it('still rejects non-JSON responses for the schedule JSON endpoint', async () => {
