@@ -7,6 +7,7 @@ import { errorMessage } from '../management/repository'
 import type { Schema } from '../management/types'
 import { scheduleRepository, startReschedule } from './repository'
 import { ReschedulePanel } from './ReschedulePanel'
+import type { ChangeRequest } from '../requests/repository'
 import { algorithmLabels, isActiveJob, qualityLabels, type Session, type SolverJob } from './model'
 import { pollJob } from './pollJob'
 
@@ -19,6 +20,8 @@ type Props = {
   variantsLoading: boolean
   publishedId?: number
   requestId?: number
+  requests?: ChangeRequest[]
+  requestsLoading: boolean
   onResult: (id: number) => void
 }
 
@@ -30,7 +33,8 @@ const statusLabels = {
   CANCELLED: 'Расчёт отменён',
 }
 
-export function CalculationPanel({ session, rules, solvers, initialJob, baseVariantId, variantsLoading, publishedId, requestId, onResult }: Props) {
+export function CalculationPanel({ session, rules, solvers, initialJob, baseVariantId, variantsLoading, publishedId, requestId,
+  requests, requestsLoading, onResult }: Props) {
   const [job, setJob] = useState(initialJob)
   const [pollError, setPollError] = useState('')
   const [actionError, setActionError] = useState('')
@@ -45,6 +49,7 @@ export function CalculationPanel({ session, rules, solvers, initialJob, baseVari
   const [expanded, setExpanded] = useState(false)
   const [rescheduleExpanded, setRescheduleExpanded] = useState(requestId !== undefined)
   const [rescheduleError, setRescheduleError] = useState('')
+  const acceptedRequest = requests?.find(request => request.id === requestId && request.status === 'ACCEPTED')
   const activeId = job && isActiveJob(job) ? job.id : null
 
   useEffect(() => {
@@ -130,9 +135,10 @@ export function CalculationPanel({ session, rules, solvers, initialJob, baseVari
       </AccordionSummary>
       <AccordionDetails>
         {rescheduleExpanded && <Stack gap={2}>
-          <ReschedulePanel key={`${publishedId}:${session.inputVersion}:${requestId ?? ''}`} baseId={publishedId}
-            sessionId={session.id} requestId={requestId} pending={pending === 'reschedule'}
-            canLaunch={!busy && !variantsLoading && solvers.some(solver => solver.available)} onLaunch={reschedule} />
+          {(requestId === undefined || requests !== undefined) && <ReschedulePanel key={`${publishedId}:${session.inputVersion}:${requestId ?? ''}`}
+            baseId={publishedId} sessionId={session.id} requestId={requestId} request={acceptedRequest} pending={pending === 'reschedule'}
+            canLaunch={!busy && !variantsLoading && (requestId === undefined || !requestsLoading) && solvers.some(solver => solver.available)}
+            onLaunch={reschedule} />}
           <ErrorNotice error={rescheduleError} />
         </Stack>}
       </AccordionDetails>

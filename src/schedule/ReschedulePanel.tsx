@@ -3,29 +3,27 @@ import { useCallback, useState } from 'react'
 import { ErrorNotice, useLoad } from '../management/components'
 import { listEvents } from '../management/events'
 import type { Schema } from '../management/types'
-import { changeRequests } from '../requests/repository'
+import type { ChangeRequest } from '../requests/repository'
 import { getRescheduleAffected, scheduleRepository } from './repository'
 
-export function ReschedulePanel({ baseId, sessionId, requestId, canLaunch, pending, onLaunch }: {
-  baseId: number; sessionId: number; requestId?: number; canLaunch: boolean; pending: boolean
+export function ReschedulePanel({ baseId, sessionId, requestId, request, canLaunch, pending, onLaunch }: {
+  baseId: number; sessionId: number; requestId?: number; request?: ChangeRequest; canLaunch: boolean; pending: boolean
   onLaunch: (body: Pick<Schema['RescheduleRequest'], 'expectedInputVersion' | 'mode' | 'eventIds'>) => Promise<void>
 }) {
   const [mode, setMode] = useState<Schema['RescheduleRequest']['mode']>('PARTIAL')
   const load = useCallback(async () => {
-    const [base, events, requests] = await Promise.all([
+    const [base, events] = await Promise.all([
       scheduleRepository.getVariant(baseId),
       listEvents(sessionId),
-      requestId === undefined ? [] : changeRequests.list(sessionId),
     ])
     if (base.status !== 'PUBLISHED') throw new Error('Публикация изменилась. Обновите варианты расписания.')
-    const request = requests.find(item => item.id === requestId && item.status === 'ACCEPTED')
     const eligible = new Set(events.filter(event => event.complete).map(event => event.id))
     const eventIds = request?.period.affectedEvents.flatMap(({ eventId }) =>
       eventId !== undefined && eligible.has(eventId) ? [eventId] : []) ?? []
     const titles = new Map(base.assignments.map(event => [event.eventId, event.title]))
     events.forEach(event => titles.set(event.id, event.title))
     return { affected: await getRescheduleAffected(baseId, eventIds), eventIds, titles, request, staleBase: base.staleData }
-  }, [baseId, sessionId, requestId])
+  }, [baseId, sessionId, request])
   const preview = useLoad(load)
   const affected = preview.data?.affected
   const hasConflicts = !!affected?.lockedConflicts.length

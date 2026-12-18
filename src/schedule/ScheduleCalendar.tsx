@@ -2,6 +2,7 @@ import { Box, Button, IconButton, Paper, Stack, ToggleButton, ToggleButtonGroup,
 import ChevronLeft from '@mui/icons-material/ChevronLeft'
 import ChevronRight from '@mui/icons-material/ChevronRight'
 import LockOutlined from '@mui/icons-material/LockOutlined'
+import PendingActionsOutlined from '@mui/icons-material/PendingActionsOutlined'
 import { useState } from 'react'
 import { formatInZone, localDate, localTime } from '../availability/time'
 import { colors } from '../theme'
@@ -18,12 +19,13 @@ type Placement = {
   onChoose: (candidate: AssignmentCandidate) => void
 }
 
-export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, placement, onDragStart, onDropAt }: {
+export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, placement, onDragStart, onDropAt, markedEvents }: {
   session: Session; events: Assignment[]; bounds: { firstDay: string; lastDay: string }; onOpen: (event: Assignment) => void
   placement?: Placement
   selectedId?: number
   onDragStart?: (event: Assignment) => void
   onDropAt?: (day: string, minute: number) => void
+  markedEvents?: ReadonlySet<number>
 }) {
   const zone = session.timeZone
   const { firstDay, lastDay } = bounds
@@ -97,7 +99,8 @@ export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, 
         }}>
           <Box sx={{ position: 'absolute', inset: `0 ${starts?.size ? 26 : 0}px 0 0` }}>
           {points.map(({ event, start, end, lane, lanes }) => {
-            const label = `${timeRange(event.startsAt, event.endsAt, zone)} · ${event.title}${event.locked ? ' · Зафиксировано' : ''}`
+            const pendingRequest = markedEvents?.has(event.eventId)
+            const label = `${timeRange(event.startsAt, event.endsAt, zone)} · ${event.title}${event.locked ? ' · Зафиксировано' : ''}${pendingRequest ? ' · Запрос на перенос на рассмотрении' : ''}`
             const draggable = !!onDragStart && !event.locked && event.room !== null
             return <Tooltip key={event.eventId} title={label} describeChild>
               <Box component="button" type="button" aria-label={label} aria-pressed={selectedId === undefined ? undefined : selectedId === event.eventId} onClick={() => onOpen(event)}
@@ -111,11 +114,12 @@ export function ScheduleCalendar({ session, events, bounds, onOpen, selectedId, 
                 left: `calc(${lane * 100 / lanes}% + 2px)`, width: `calc(${100 / lanes}% - 4px)`,
                 height: (end - start) / 60 * hourHeight, px: 0.5, border: 0, borderRadius: 0.75, cursor: draggable ? 'grab' : 'pointer',
                 boxShadow: selectedId === event.eventId ? `inset 0 0 0 2px ${colors.blue}` : undefined,
-                bgcolor: event.format === 'ONLINE' ? colors.greenBg : colors.light,
-                color: event.format === 'ONLINE' ? colors.green : colors.blue,
+                bgcolor: pendingRequest ? colors.amberBg : event.format === 'ONLINE' ? colors.greenBg : colors.light,
+                color: pendingRequest ? colors.amber : event.format === 'ONLINE' ? colors.green : colors.blue,
                 font: 'inherit', fontSize: 11, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
                 '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', zIndex: 1 },
               }}>
+                {pendingRequest && <PendingActionsOutlined sx={{ fontSize: 13, verticalAlign: 'text-bottom', mr: 0.25 }} />}
                 {event.locked && <LockOutlined sx={{ fontSize: 13, verticalAlign: 'text-bottom', mr: 0.25 }} />}
                 {localDate(event.startsAt, zone) === day ? localTime(event.startsAt, zone) : '00:00'} · {event.title}
               </Box>

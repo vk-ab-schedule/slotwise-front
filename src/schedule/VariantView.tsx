@@ -24,8 +24,8 @@ const teachers = (assignment: Assignment) => [
   ...assignment.commissionMembers,
 ]
 
-export function VariantView({ variant, session, publishedId, refreshing, onPublished, onAssignmentSaved, onReload }: {
-  variant: Variant; session: Session; publishedId?: number; refreshing: boolean
+export function VariantView({ variant, session, publishedId, markedEvents, refreshing, onPublished, onAssignmentSaved, onReload }: {
+  variant: Variant; session: Session; publishedId?: number; markedEvents: ReadonlySet<number>; refreshing: boolean
   onPublished: (published: Variant) => void; onAssignmentSaved: (result: AssignmentUpdate) => void; onReload: () => void
 }) {
   const [room, setRoom] = useState('all')
@@ -182,6 +182,7 @@ export function VariantView({ variant, session, publishedId, refreshing, onPubli
           </Stack>
         </Paper>}
         <ScheduleCalendar session={session} events={visible} bounds={bounds} onOpen={selectEvent}
+          markedEvents={variant.status !== 'SUPERSEDED' ? markedEvents : undefined}
           selectedId={canEdit ? selectedId : undefined} onDragStart={canMutate ? event => {
             if (event.eventId !== selectedId) selectEvent(event)
           } : undefined}
