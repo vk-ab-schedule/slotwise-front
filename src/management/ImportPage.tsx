@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Checkbox, FormControlLabel, Paper, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { DemoImport } from './DemoImport'
 import { DataTable, ErrorNotice, PageHeading } from './components'
 import { importUniversity, parseImport } from './importRepository'
 import { errorMessage } from './repository'
@@ -19,6 +20,7 @@ export function ImportPage() {
   }
   return <Box><PageHeading title="Проверка импорта" subtitle="Предварительная проверка JSON перед сохранением" />
     <Stack gap={2.5}>
+      {import.meta.env.VITE_DEMO_IMPORT === 'true' && <DemoImport />}
       <Stack direction="row" gap={2} alignItems="center"><Button component="label" variant="outlined" disabled={pending}>Выбрать JSON<input type="file" accept=".json,application/json" hidden onChange={async e => {
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
         invalidate(); setFileName(file.name)
