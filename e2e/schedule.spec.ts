@@ -1,9 +1,4 @@
-import { expect, test, type Page, type Browser } from '@playwright/test'
-
-const studentEmail = 'demo-s-42-s0011@demo.slotwise.ru'
-const group = 'demo-s-42-P3410'
-const title = `Консультация по дисциплине · ${group}`
-const room = 'Ломоносова 9 · 1201 (demo-s-42)'
+import { expect, test as base, type Page } from '@playwright/test'
 
 function button(page: Page, name: string | RegExp) {
   return page.getByRole('button', { name, exact: true })
@@ -23,24 +18,28 @@ async function choose(page: Page, field: string, option: string, multiple = fals
   if (multiple) await page.keyboard.press('Escape')
 }
 
-async function prepare(browser: Browser, baseURL: string | undefined, admin: Page) {
-  const organizer = await browser.newPage({ baseURL })
-  const student = await browser.newPage({ baseURL })
+async function prepare(admin: Page, organizer: Page, student: Page) {
   const email = process.env.SLOTWISE_ADMIN_EMAIL
   const password = process.env.SLOTWISE_ADMIN_PASSWORD
   if (!email || !password) throw new Error('Укажите SLOTWISE_ADMIN_EMAIL и SLOTWISE_ADMIN_PASSWORD')
 
-  const name = `T4 ${crypto.randomUUID()}`
+  const seed = String(Date.now())
+  const dataset = `demo-s-${seed}`
+  const group = `${dataset}-P3410`
+  const title = `Консультация по дисциплине · ${group}`
+  const studentEmail = `${dataset}-s0011@demo.slotwise.ru`
+  const name = `T4 ${seed}`
   const now = new Date(Date.now() + 3 * 3600_000)
   const date = (days: number) => new Date(now.getTime() + days * 86400_000).toISOString().slice(0, 10)
-  const day = date(7 - (now.getUTCDay() || 7) + 1)
+  const day = date(8 - (now.getUTCDay() || 7))
 
   await login(admin, email, password)
   await admin.getByRole('link', { name: 'Загрузить JSON' }).click()
+  await admin.getByLabel('Seed демо-набора S').fill(seed)
   await button(admin, 'Загрузить демо-данные').click()
   await expect(admin.getByText(/Демо-данные S загружены/)).toBeVisible()
 
-  await login(organizer, 'demo-s-42-organizer@demo.slotwise.ru')
+  await login(organizer, `${dataset}-organizer@demo.slotwise.ru`)
   await organizer.getByRole('link', { name: 'Новая сессия' }).click()
   for (const [label, value] of Object.entries({
     Название: name,
@@ -53,12 +52,12 @@ async function prepare(browser: Browser, baseURL: string | undefined, admin: Pag
   await button(organizer, 'Создать и продолжить').click()
   await choose(organizer, 'Группы', group, true)
   await button(organizer, 'Сохранить участников').click()
-  await choose(organizer, 'Ресурсы', '1201 (demo-s-42) · 60 мест', true)
+  await choose(organizer, 'Ресурсы', `1201 (${dataset}) · 60 мест`, true)
   await button(organizer, 'Сохранить аудитории').click()
   await organizer.getByRole('link', { name: 'К событиям сессии' }).click()
   await choose(organizer, 'Тип события', 'Консультация по дисциплине')
   await choose(organizer, 'Группы сессии', group, true)
-  await choose(organizer, 'Дисциплина', 'Базы данных (demo-s-42)')
+  await choose(organizer, 'Дисциплина', `Базы данных (${dataset})`)
   await button(organizer, 'Создать события').click()
   await expect(organizer.getByRole('row').filter({ hasText: title })).toBeVisible()
 
@@ -72,7 +71,7 @@ async function prepare(browser: Browser, baseURL: string | undefined, admin: Pag
   await button(organizer, 'Подтвердить закрытие').click()
   await expect(organizer.getByText('Сбор закрыт', { exact: true })).toBeVisible()
   await organizer.getByRole('link', { name: 'Расписание и расчёт' }).click()
-  return { name, day, organizer, student }
+  return { name, day, title, studentEmail, room: `Ломоносова 9 · 1201 (${dataset})` }
 }
 
 async function publish(page: Page) {
@@ -89,8 +88,21 @@ async function publish(page: Page) {
   return variant
 }
 
-test('Участник видит опубликованное назначение в Моём расписании', async ({ browser, page, baseURL }) => {
-  const { day, organizer, student } = await prepare(browser, baseURL, page)
+const test = base.extend<{ organizer: Page; student: Page }>({
+  organizer: async ({ browser, baseURL }, use) => {
+    const page = await browser.newPage({ baseURL })
+    await use(page)
+    await page.close()
+  },
+  student: async ({ browser, baseURL }, use) => {
+    const page = await browser.newPage({ baseURL })
+    await use(page)
+    await page.close()
+  },
+})
+
+test('Участник видит опубликованное назначение в Моём расписании', async ({ page, organizer, student }) => {
+  const { day, title, studentEmail, room } = await prepare(page, organizer, student)
   await publish(organizer)
   await button(student, 'Выйти').click()
   await login(student, studentEmail)
@@ -100,4 +112,33 @@ test('Участник видит опубликованное назначен�
   const date = new Date(day).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
   await expect(row.getByRole('cell', { name: `${date} · 09:00–10:00` })).toBeVisible()
   await expect(row.getByRole('cell', { name: room })).toBeVisible()
+})
+
+test('После смены публикации запрос требует нового предпросмотра', async ({ page, organizer, student }) => {
+  const { name, title } = await prepare(page, organizer, student)
+  const firstVariant = await publish(organizer)
+  await student.getByRole('link', { name: 'Мои запросы' }).click()
+  await choose(student, 'Сессия', name)
+  await student.getByLabel('Причина').fill('Нужен перенос консультации')
+  const check = button(student, 'Проверить затронутые события')
+  const send = button(student, 'Отправить запрос')
+  const preview = student.getByRole('alert').filter({ hasText: title })
+  await check.click()
+  await expect(preview).toBeVisible()
+  await expect(send).toBeEnabled()
+
+  await organizer.reload()
+  expect(await publish(organizer)).not.toBe(firstVariant)
+  const response = student.waitForResponse(res =>
+    res.request().method() === 'POST' && res.url().endsWith('/change-requests'))
+  await send.click()
+  const conflict = await response
+  expect(conflict.status()).toBe(409)
+  expect(await conflict.json()).toMatchObject({ code: 'PUBLICATION_CHANGED' })
+  await expect(preview).toHaveCount(0)
+  await expect(send).toHaveCount(0)
+  await expect(check).toBeEnabled()
+  await check.click()
+  await expect(preview).toBeVisible()
+  await expect(send).toBeEnabled()
 })
