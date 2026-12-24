@@ -89,14 +89,14 @@ async function publish(page: Page) {
 }
 
 const test = base.extend<{ organizer: Page; student: Page }>({
-  organizer: async ({ browser, baseURL }, use) => {
+  organizer: async ({ browser, baseURL }, provide) => {
     const page = await browser.newPage({ baseURL })
-    await use(page)
+    await provide(page)
     await page.close()
   },
-  student: async ({ browser, baseURL }, use) => {
+  student: async ({ browser, baseURL }, provide) => {
     const page = await browser.newPage({ baseURL })
-    await use(page)
+    await provide(page)
     await page.close()
   },
 })
