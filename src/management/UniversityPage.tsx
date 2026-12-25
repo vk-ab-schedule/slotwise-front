@@ -26,7 +26,9 @@ export function UniversityPage({ users = false }: { users?: boolean }) {
   }, [selected])
   const overview = useLoad(load)
   return <Box><PageHeading title={users ? 'Пользователи' : 'Данные вуза'} subtitle={users ? 'Поиск, роли и доступ к SlotWise' : 'Справочники и импорт данных'} />
-    {!users && <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mb: 2.5 }}><Button variant="contained" component={Link} to="/admin/university/import">Загрузить JSON</Button>{selected && <Button variant="outlined" onClick={() => setParams({})}>Все разделы</Button>}</Stack>}
+    {!users && <Stack direction="row" flexWrap="wrap" gap={1.5} sx={{ mb: 2.5 }}>{import.meta.env.VITE_DEMO_IMPORT === 'true' && !isMockMode() &&
+      <Button variant="contained" component={Link} to="/admin/university/import?demo">Быстрая демонстрация</Button>}
+      <Button variant="outlined" component={Link} to="/admin/university/import">Загрузить JSON</Button>{selected && <Button variant="outlined" onClick={() => setParams({})}>Все разделы</Button>}</Stack>}
     {!selected ? <>
       {overview.loading && <CircularProgress aria-label="Загрузка разделов" />}
       <ErrorNotice error={overview.error} retry={overview.reload} />

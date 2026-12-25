@@ -1,6 +1,6 @@
 import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { useCallback, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { isMockMode } from '../api/mode'
 import { DataTable, ErrorNotice, FormFields, PageHeading, useLoad, validateFields } from './components'
 import { allRecords, errorMessage, saveRecord } from './repository'
@@ -10,6 +10,19 @@ import { recordKey, type Schema } from './types'
 const collectionLabels = { PENDING: 'Сбор ещё не открыт', OPEN: 'Сбор открыт', CLOSED: 'Сбор закрыт' }
 const period = (s: Schema['PlanningSessionResponse']) => `${new Date(s.startsAt).toLocaleDateString('ru', { timeZone: s.timeZone })} — ${new Date(s.endsAt).toLocaleDateString('ru', { timeZone: s.timeZone })}`
 export function SessionsPage() {
+  const { state } = useLocation()
+  if (import.meta.env.VITE_DEMO_IMPORT === 'true' && state?.demoProgress && !isMockMode()) {
+    return <Stack gap={2}>
+      <PageHeading title="Быстрая демонстрация" subtitle="Подготовка расписания" />
+      {state.error ? <Alert severity="error">{state.error}</Alert> :
+        <Stack direction="row" gap={1.5} role="status"><CircularProgress size={24} />{state.demoProgress}</Stack>}
+      <Button component={Link} to="/organizer/sessions" replace>К списку сессий</Button>
+    </Stack>
+  }
+  return <SessionList />
+}
+
+function SessionList() {
   const [search, setSearch] = useState(''), [page, setPage] = useState(0)
   const load = useCallback(() => allRecords('sessions'), [])
   const state = useLoad(load)
@@ -44,14 +57,30 @@ export function SessionDetailPage({ tab, children }: { tab: string; children?: (
   const { id } = useParams(), sessionId = Number(id)
   const load = useCallback(() => Number.isSafeInteger(sessionId) && sessionId > 0 ? getSession(sessionId) : Promise.reject(new Error('Некорректный идентификатор сессии.')), [sessionId])
   const state = useLoad(load, true)
+  const steps = [
+    ['parameters', 'Параметры', '', 'Задайте период и рабочие часы. Сбор занятости должен закончиться до начала сессии.'],
+    ['resources', 'Участники и ресурсы', '/resources', 'Выберите группы и аудитории. Для защит добавьте преподавателей в пул комиссии и выберите председателей.'],
+    ['events', 'События', '/events', 'Выберите шаблон и участников. Для экзамена укажите дисциплину. Проверьте созданные события в таблице.'],
+    ...(!isMockMode() ? [['collection', 'Сбор занятости', '/collection', 'Проверьте ответы участников. Для досрочного расчёта закройте сбор или перейдите к расчёту с неполными данными.']] : []),
+    ['rules', 'Правила', '/rules', 'Можно оставить настройки по умолчанию. В расписании проверьте данные, запустите расчёт и выберите вариант для публикации.'],
+  ]
+  const active = steps.findIndex(([key]) => key === tab)
   return <Box><PageHeading title={state.data?.name ?? 'Сессия планирования'} subtitle={state.data ? `${period(state.data)} · ${state.data.timeZone} · ${collectionLabels[state.data.collectionStatus]}` : 'Подготовка сессии'} />
-    <Tabs value={tab} variant="scrollable" scrollButtons="auto" sx={{ mb: 3 }} aria-label="Разделы сессии">{[
-      ['parameters', 'Параметры', ''], ['resources', 'Участники и ресурсы', '/resources'], ['events', 'События', '/events'],
-      ...(!isMockMode() ? [['collection', 'Сбор занятости', '/collection']] : []), ['rules', 'Правила', '/rules'],
-    ].map(([key, label, path]) => <Tab key={key} value={key} label={label} component={Link} to={`/organizer/sessions/${id}${path}`} />)}</Tabs>
+    <Tabs value={tab} variant="scrollable" scrollButtons="auto" aria-label="Разделы сессии">
+      {steps.map(([key, label, path]) => <Tab key={key} value={key} label={label} component={Link} to={`/organizer/sessions/${id}${path}`} />)}
+    </Tabs>
+    <Alert severity="info" icon={false} sx={{ my: 2 }}>
+      <strong>Шаг {active + 1} из {steps.length}.</strong> {steps[active]?.[3]}
+    </Alert>
     <ErrorNotice error={state.error} retry={state.reload} />{state.loading && <CircularProgress aria-label="Загрузка сессии" />}
     {state.data && (children ? children(state.data, state.reload) : <SessionEditor key={`${state.data.id}-${state.data.version}`} session={state.data} onSaved={state.reload} />)}
-    {state.data && <Button component={Link} to={`/organizer/schedule/${state.data.id}`} sx={{ mt: 2 }}>Расписание и расчёт</Button>}
+    {state.data && <Stack direction="row" gap={1.5} sx={{ mt: 2 }} flexWrap="wrap">
+      {steps[active + 1] && tab !== 'resources' && tab !== 'events' && <Button component={Link} variant="outlined" to={`/organizer/sessions/${id}${steps[active + 1][2]}`}>
+        Далее · {steps[active + 1][1]}
+      </Button>}
+      <Button variant={tab === 'rules' || tab === 'collection' ? 'contained' : 'text'} component={Link}
+        to={`/organizer/schedule/${state.data.id}`}>Расписание и расчёт</Button>
+    </Stack>}
     <Paper sx={{ p: 2, mt: 3 }}><Typography color="text.secondary" variant="body2">Каждое изменение входных данных обновляет версию сессии. Существующие результаты расчёта могут устареть.</Typography></Paper>
   </Box>
 }

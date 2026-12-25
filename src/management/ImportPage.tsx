@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Checkbox, FormControlLabel, Paper, Stack, TextField, Typography } from '@mui/material'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { isMockMode } from '../api/mode'
 import { DemoImport } from './DemoImport'
 import { DataTable, ErrorNotice, PageHeading } from './components'
 import { importUniversity, parseImport } from './importRepository'
@@ -8,6 +9,8 @@ import { errorMessage } from './repository'
 import type { Schema } from './types'
 
 export function ImportPage() {
+  const [params] = useSearchParams()
+  const demo = import.meta.env.VITE_DEMO_IMPORT === 'true' && !isMockMode()
   const [text, setText] = useState(''), [fileName, setFileName] = useState('')
   const [preview, setPreview] = useState<Schema['UniversityImportResponse']>()
   const [pending, setPending] = useState(false), [partial, setPartial] = useState(false), [error, setError] = useState('')
@@ -18,9 +21,13 @@ export function ImportPage() {
     catch (e) { setError(errorMessage(e)); if (dryRun) setPreview(undefined) }
     finally { setPending(false) }
   }
+  if (demo && params.has('demo')) return <Box>
+    <DemoImport />
+    <Button component={Link} to="/admin/university" sx={{ mt: 2 }}>К данным вуза</Button>
+  </Box>
   return <Box><PageHeading title="Проверка импорта" subtitle="Предварительная проверка JSON перед сохранением" />
     <Stack gap={2.5}>
-      {import.meta.env.VITE_DEMO_IMPORT === 'true' && <DemoImport />}
+      {demo && <Button component={Link} to="/admin/university/import?demo" sx={{ alignSelf: 'flex-start' }}>Быстрая демонстрация</Button>}
       <Stack direction="row" gap={2} alignItems="center"><Button component="label" variant="outlined" disabled={pending}>Выбрать JSON<input type="file" accept=".json,application/json" hidden onChange={async e => {
         const file = e.target.files?.[0]; e.target.value = ''; if (!file) return
         invalidate(); setFileName(file.name)
