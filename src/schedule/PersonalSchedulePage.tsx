@@ -10,6 +10,7 @@ import { addDays, dateRange, dayLabel, timeRange, weekStart } from './dates'
 import { demoWeek } from './demoFixtures'
 import { scheduleRepository } from './repository'
 import { EventDetails } from './EventDetails'
+import { CalendarExport } from './CalendarExport'
 import { formatLabels, place, type ScheduleEvent } from './model'
 
 export function PersonalSchedulePage() {
@@ -37,6 +38,7 @@ function PersonalSchedule({ timeZone }: { timeZone: string }) {
         <Button endIcon={<ChevronRight />} onClick={() => setWeek(day => addDays(day, 7))}>Следующая неделя</Button>
         <Button onClick={state.reload}>Обновить</Button>
       </Stack>
+      {!isMockMode() && <CalendarExport key={week} week={week} timeZone={timeZone} />}
       <ErrorNotice error={state.error} retry={state.reload} />
       {state.loading && <CircularProgress aria-label="Загрузка расписания" />}
       {state.data && <>

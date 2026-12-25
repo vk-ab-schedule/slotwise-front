@@ -14,6 +14,7 @@ import { PublishDialog } from './PublishDialog'
 import { ScheduleCalendar } from './ScheduleCalendar'
 import { ScheduleMetrics } from './ScheduleMetrics'
 import { UnlockAssignmentDialog } from './UnlockAssignmentDialog'
+import { VariantComparison } from './VariantComparison'
 import { listAssignmentCandidates, previewAssignmentPlacement } from './repository'
 import { alternativePlacements, candidateStartsByDay, dropStart } from './placementCandidates'
 import { algorithmLabels, variantLabels, type Assignment, type AssignmentCandidate, type AssignmentUpdate, type Session, type Variant } from './model'
@@ -23,8 +24,8 @@ const teachers = (assignment: Assignment) => [
   ...assignment.commissionMembers,
 ]
 
-export function VariantView({ variant, session, refreshing, onPublished, onAssignmentSaved, onReload }: {
-  variant: Variant; session: Session; refreshing: boolean
+export function VariantView({ variant, session, publishedId, markedEvents, refreshing, onPublished, onAssignmentSaved, onReload }: {
+  variant: Variant; session: Session; publishedId?: number; markedEvents: ReadonlySet<number>; refreshing: boolean
   onPublished: (published: Variant) => void; onAssignmentSaved: (result: AssignmentUpdate) => void; onReload: () => void
 }) {
   const [room, setRoom] = useState('all')
@@ -143,6 +144,7 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
       Черновик изменился. Обновите вариант перед новой правкой.
     </Alert>}
     <ScheduleMetrics variant={variant} />
+    {canEdit && publishedId !== undefined && <VariantComparison key={publishedId} variant={variant} base={publishedId} zone={zone} />}
     <Box sx={{ display: 'grid', gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 255px' }, gap: 2, alignItems: 'start' }}>
       <Stack gap={1.5} sx={{ minWidth: 0 }}>
         {canEdit && selected && <Paper sx={{ p: 1.5 }}>
@@ -152,7 +154,7 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
               {selected.locked && <Chip size="small" icon={<LockOutlined />} label="Зафиксировано" />}
             </Stack>
             <Stack direction="row" flexWrap="wrap" gap={1}>
-              <Button disabled={checkingDrop} onClick={() => setShowDetails(true)}>Детали</Button>
+              <Button disabled={checkingDrop} onClick={() => setShowDetails(true)}>{selected.status === 'UNASSIGNED' ? 'Почему?' : 'Детали'}</Button>
               <Button disabled={!canMutate} onClick={() => setEditing({ assignment: selected, variant })}>Изменить назначение</Button>
               {isScheduled(selected) && <Button disabled={!canMutate}
                 onClick={() => setEditing({ assignment: selected, variant, lock: !selected.locked })}>
@@ -180,6 +182,7 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
           </Stack>
         </Paper>}
         <ScheduleCalendar session={session} events={visible} bounds={bounds} onOpen={selectEvent}
+          markedEvents={variant.status !== 'SUPERSEDED' ? markedEvents : undefined}
           selectedId={canEdit ? selectedId : undefined} onDragStart={canMutate ? event => {
             if (event.eventId !== selectedId) selectEvent(event)
           } : undefined}
@@ -207,7 +210,11 @@ export function VariantView({ variant, session, refreshing, onPublished, onAssig
           </TextField>
           <Typography variant="subtitle2" color={unassigned.length ? 'warning.main' : 'text.secondary'}>Неназначенные события: {unassigned.length}</Typography>
           {!!unassigned.length && <Stack sx={{ maxHeight: 260, overflowY: 'auto' }}>
-            {unassigned.map(event => <Button key={event.eventId} onClick={() => selectEvent(event)} sx={{ justifyContent: 'flex-start', textAlign: 'left' }}>{event.title}</Button>)}
+            {unassigned.map(event => <Stack key={event.eventId} direction="row" gap={0.5} alignItems="center">
+              <Button onClick={() => selectEvent(event)} sx={{ flex: 1, justifyContent: 'flex-start', textAlign: 'left', overflowWrap: 'anywhere' }}>{event.title}</Button>
+              {canEdit && <Button size="small" disabled={checkingDrop} aria-label={`Почему не назначено: ${event.title}`}
+                onClick={() => { selectEvent(event); setShowDetails(true) }}>Почему?</Button>}
+            </Stack>)}
           </Stack>}
         </Stack>
       </Paper>

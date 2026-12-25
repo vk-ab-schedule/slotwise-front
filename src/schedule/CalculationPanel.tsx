@@ -5,7 +5,9 @@ import { isMockMode } from '../api/mode'
 import { ErrorNotice } from '../management/components'
 import { errorMessage } from '../management/repository'
 import type { Schema } from '../management/types'
-import { scheduleRepository } from './repository'
+import { scheduleRepository, startReschedule } from './repository'
+import { ReschedulePanel } from './ReschedulePanel'
+import type { ChangeRequest } from '../requests/repository'
 import { algorithmLabels, isActiveJob, qualityLabels, type Session, type SolverJob } from './model'
 import { pollJob } from './pollJob'
 
@@ -16,6 +18,10 @@ type Props = {
   initialJob: SolverJob | null
   baseVariantId?: number
   variantsLoading: boolean
+  publishedId?: number
+  requestId?: number
+  requests?: ChangeRequest[]
+  requestsLoading: boolean
   onResult: (id: number) => void
 }
 
@@ -27,11 +33,12 @@ const statusLabels = {
   CANCELLED: 'Расчёт отменён',
 }
 
-export function CalculationPanel({ session, rules, solvers, initialJob, baseVariantId, variantsLoading, onResult }: Props) {
+export function CalculationPanel({ session, rules, solvers, initialJob, baseVariantId, variantsLoading, publishedId, requestId,
+  requests, requestsLoading, onResult }: Props) {
   const [job, setJob] = useState(initialJob)
   const [pollError, setPollError] = useState('')
   const [actionError, setActionError] = useState('')
-  const [pending, setPending] = useState<'check' | 'start' | null>(null)
+  const [pending, setPending] = useState<'check' | 'start' | 'reschedule' | null>(null)
   const [check, setCheck] = useState<Schema['PrecheckResponse'] | null>(null)
   const [algorithm, setAlgorithm] = useState<Schema['SolverAlgorithm'] | ''>(
     solvers.find(solver => solver.available && solver.algorithm === rules.defaultAlgorithm)?.algorithm ??
@@ -40,6 +47,9 @@ export function CalculationPanel({ session, rules, solvers, initialJob, baseVari
   const [limit, setLimit] = useState(String(rules.timeLimitSeconds))
   const [seed, setSeed] = useState(String(rules.seed))
   const [expanded, setExpanded] = useState(false)
+  const [rescheduleExpanded, setRescheduleExpanded] = useState(requestId !== undefined)
+  const [rescheduleError, setRescheduleError] = useState('')
+  const acceptedRequest = requests?.find(request => request.id === requestId && request.status === 'ACCEPTED')
   const activeId = job && isActiveJob(job) ? job.id : null
 
   useEffect(() => {
@@ -96,8 +106,45 @@ export function CalculationPanel({ session, rules, solvers, initialJob, baseVari
     }
   }
 
+  async function reschedule(input: Pick<Schema['RescheduleRequest'], 'expectedInputVersion' | 'mode' | 'eventIds'>) {
+    const solver = solvers.find(item => item.available && item.algorithm === rules.defaultAlgorithm) ?? solvers.find(item => item.available)
+    if (busy || variantsLoading || publishedId === undefined || !solver) return
+    setPending('reschedule')
+    setRescheduleError('')
+    try {
+      const next = await startReschedule(session.id, publishedId, {
+        ...input, algorithm: solver.algorithm, seed: rules.seed, timeLimitSeconds: rules.timeLimitSeconds,
+      })
+      setJob(next)
+      setPollError('')
+      setRescheduleExpanded(false)
+      if (next.status === 'COMPLETED' && next.resultId !== null) onResult(next.resultId)
+    } catch (error) {
+      setRescheduleError(errorMessage(error))
+    } finally {
+      setPending(null)
+    }
+  }
+
   return <Stack gap={1.5}>
     {job && <JobStatus job={job} pollError={pollError} retry={() => setPollError('')} openResult={onResult} />}
+    {!isMockMode() && publishedId !== undefined && <Accordion expanded={rescheduleExpanded}
+      onChange={(_, open) => setRescheduleExpanded(open)} disableGutters elevation={0} sx={{ '&::before': { display: 'none' } }}>
+      <AccordionSummary expandIcon={<ExpandMore />} id="schedule-reschedule-heading" aria-controls="schedule-reschedule-form">
+        <Typography component="span" variant="subtitle1">Перестроение расписания</Typography>
+      </AccordionSummary>
+      <AccordionDetails>
+        {rescheduleExpanded && <Stack gap={2}>
+          {(requestId === undefined || requests !== undefined) && <ReschedulePanel key={`${publishedId}:${session.inputVersion}:${requestId ?? ''}`}
+            baseId={publishedId} sessionId={session.id} requestId={requestId} request={acceptedRequest} pending={pending === 'reschedule'}
+            canLaunch={!busy && !variantsLoading && (requestId === undefined || !requestsLoading) && solvers.some(solver => solver.available)}
+            onLaunch={reschedule} />}
+          <ErrorNotice error={rescheduleError} />
+        </Stack>}
+      </AccordionDetails>
+    </Accordion>}
+    {!isMockMode() && requestId !== undefined && publishedId === undefined && !variantsLoading &&
+      <Alert severity="info">Для перестроения сначала опубликуйте расписание сессии.</Alert>}
     <Accordion expanded={expanded} onChange={(_, next) => setExpanded(next)} disableGutters elevation={0} sx={{ '&::before': { display: 'none' } }}>
       <AccordionSummary expandIcon={<ExpandMore />} id="schedule-calculate-heading" aria-controls="schedule-calculate-form">
         <Typography component="span" variant="subtitle1">Запуск расчёта</Typography>

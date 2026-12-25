@@ -105,6 +105,31 @@
         ],
         "type": "object"
       },
+      "AffectedEvent": {
+        "properties": {
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eventId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "endsAt",
+          "startsAt",
+          "title"
+        ],
+        "type": "object"
+      },
       "ApiIssue": {
         "properties": {
           "accountIds": {
@@ -335,6 +360,58 @@
         ],
         "type": "object"
       },
+      "AssignmentSnapshot": {
+        "properties": {
+          "commissionMembers": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleCommissionMemberResponse"
+            },
+            "type": "array"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduleParticipantResponse"
+            },
+            "type": "array"
+          },
+          "room": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScheduleRoomResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "$ref": "#/components/schemas/AssignmentStatus"
+          }
+        },
+        "required": [
+          "commissionMembers",
+          "endsAt",
+          "participants",
+          "room",
+          "startsAt",
+          "status"
+        ],
+        "type": "object"
+      },
       "AssignmentStatus": {
         "enum": [
           "ASSIGNED",
@@ -538,8 +615,215 @@
         ],
         "type": "object"
       },
+      "ChangeKind": {
+        "enum": [
+          "MOVED",
+          "ASSIGNED",
+          "UNASSIGNED",
+          "UNCHANGED"
+        ],
+        "type": "string"
+      },
+      "ChangeRequestDecision": {
+        "properties": {
+          "comment": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "expectedVersion": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/Decision"
+          }
+        },
+        "required": [
+          "comment",
+          "expectedVersion",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ChangeRequestInput": {
+        "properties": {
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eventId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ChangeRequestPreview": {
+        "properties": {
+          "affectedEvents": {
+            "items": {
+              "$ref": "#/components/schemas/AffectedEvent"
+            },
+            "type": "array"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "affectedEvents",
+          "endsAt",
+          "startsAt"
+        ],
+        "type": "object"
+      },
+      "ChangeRequestResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "decidedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionComment": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "eventId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "period": {
+            "$ref": "#/components/schemas/ChangeRequestPreview"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "requesterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "requesterName": {
+            "type": "string"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ChangeRequestStatus"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "createdAt",
+          "decidedAt",
+          "decisionComment",
+          "eventId",
+          "period",
+          "reason",
+          "requesterName",
+          "status"
+        ],
+        "type": "object"
+      },
+      "ChangeRequestStatus": {
+        "enum": [
+          "PENDING",
+          "ACCEPTED",
+          "REJECTED"
+        ],
+        "type": "string"
+      },
+      "ChangeRequestSubmission": {
+        "properties": {
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "eventId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "expectedPublishedVariantId": {
+            "exclusiveMinimum": 0,
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expectedPublishedVariantId",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "ChangedField": {
+        "enum": [
+          "TIME",
+          "ROOM",
+          "COMMISSION",
+          "CHAIR",
+          "PARTICIPANTS"
+        ],
+        "type": "string"
+      },
       "CollectionResponse": {
         "properties": {
+          "automaticSolveJobId": {
+            "description": "Job created or reused when collection closed, if a calculation was requested",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "endsAt": {
             "format": "date-time",
             "type": "string"
@@ -567,6 +851,7 @@
           }
         },
         "required": [
+          "automaticSolveJobId",
           "endsAt",
           "inputVersion",
           "participants",
@@ -1068,6 +1353,110 @@
           "SUNDAY"
         ],
         "type": "string"
+      },
+      "Decision": {
+        "enum": [
+          "ACCEPTED",
+          "REJECTED"
+        ],
+        "type": "string"
+      },
+      "DiffSummary": {
+        "properties": {
+          "affectedPeopleCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "movedEvents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "newlyAssignedEvents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "penaltyDelta": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "totalEvents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "unassignedDelta": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "unassignedEvents": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "unchangedEvents": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "EventDiff": {
+        "properties": {
+          "affectedAccountIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssignmentSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "before": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssignmentSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changedFields": {
+            "items": {
+              "$ref": "#/components/schemas/ChangedField"
+            },
+            "type": "array"
+          },
+          "eventId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "format": {
+            "$ref": "#/components/schemas/EventFormat"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChangeKind"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "affectedAccountIds",
+          "after",
+          "before",
+          "changedFields",
+          "format",
+          "kind",
+          "title"
+        ],
+        "type": "object"
       },
       "EventFormat": {
         "enum": [
@@ -2316,6 +2705,35 @@
         ],
         "type": "object"
       },
+      "PublishedChangeRequestPreview": {
+        "properties": {
+          "affectedEvents": {
+            "items": {
+              "$ref": "#/components/schemas/AffectedEvent"
+            },
+            "type": "array"
+          },
+          "endsAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "publishedVariantId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startsAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "affectedEvents",
+          "endsAt",
+          "publishedVariantId",
+          "startsAt"
+        ],
+        "type": "object"
+      },
       "ReplaceRequest": {
         "properties": {
           "expectedRevision": {
@@ -2335,6 +2753,103 @@
         "required": [
           "expectedRevision",
           "intervals"
+        ],
+        "type": "object"
+      },
+      "RescheduleAffectedResponse": {
+        "properties": {
+          "affectedEventIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "inputVersion": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/ApiIssue"
+            },
+            "type": "array"
+          },
+          "lockedConflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ApiIssue"
+            },
+            "type": "array"
+          },
+          "pinnedEventIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "variantId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RescheduleMode": {
+        "enum": [
+          "PARTIAL",
+          "MIN_CHANGES"
+        ],
+        "type": "string"
+      },
+      "RescheduleRequest": {
+        "properties": {
+          "algorithm": {
+            "$ref": "#/components/schemas/SolverAlgorithm"
+          },
+          "eventIds": {
+            "description": "Optional additional event IDs to reschedule besides automatically detected affected events",
+            "items": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "expectedInputVersion": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "freezeUnaffectedDays": {
+            "description": "In MIN_CHANGES mode, pin baseline assignments on days that have no affected events",
+            "type": "boolean"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/RescheduleMode"
+          },
+          "seed": {
+            "description": "Explicit signed seed; negative values are valid",
+            "format": "int64",
+            "type": "integer"
+          },
+          "timeLimitSeconds": {
+            "format": "int32",
+            "maximum": 300,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "algorithm",
+          "expectedInputVersion",
+          "mode",
+          "seed",
+          "timeLimitSeconds"
         ],
         "type": "object"
       },
@@ -2725,9 +3240,8 @@
             "type": "integer"
           },
           "password": {
-            "description": "At most 72 bytes in UTF-8.",
             "format": "password",
-            "maxLength": 72,
+            "maxLength": 128,
             "minLength": 8,
             "type": "string",
             "writeOnly": true
@@ -3239,7 +3753,7 @@
             "type": "string"
           },
           "passwordHash": {
-            "description": "Spring {bcrypt} hash. Unsupported hashes are reported for the individual account. Omit to create an account without login or keep its existing hash.",
+            "description": "Spring {bcrypt} or {bcrypt-sha256} hash. Unsupported hashes are reported for the individual account. Omit to create an account without login or keep its existing hash.",
             "type": "string",
             "writeOnly": true
           },
@@ -4326,6 +4840,44 @@
           "expectedVersion",
           "name",
           "online"
+        ],
+        "type": "object"
+      },
+      "VariantDiffResponse": {
+        "properties": {
+          "affectedAccountIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "baseVariantId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/EventDiff"
+            },
+            "type": "array"
+          },
+          "sessionId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/DiffSummary"
+          },
+          "variantId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "affectedAccountIds",
+          "events",
+          "summary"
         ],
         "type": "object"
       },
@@ -5736,16 +6288,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -5859,16 +6401,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -5986,16 +6518,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6103,16 +6625,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6129,7 +6641,7 @@
     },
     "/api/admin/equipment/{id}": {
       "delete": {
-        "description": "Reject records used by events; offer deactivation instead (UX-23).",
+        "description": "Reject equipment referenced by rooms, event types or events.",
         "operationId": "deleteUniversityEquipment",
         "parameters": [
           {
@@ -6216,16 +6728,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6343,16 +6845,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6460,16 +6952,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6583,16 +7065,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6710,16 +7182,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -6955,16 +7417,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7078,16 +7530,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7205,16 +7647,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7322,16 +7754,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7444,16 +7866,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7561,16 +7973,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7673,16 +8075,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7790,16 +8182,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -7816,7 +8198,7 @@
     },
     "/api/admin/timetable/{id}": {
       "delete": {
-        "description": "Reject records used by events; offer deactivation instead (UX-23).",
+        "description": "Remove the busy interval and invalidate affected planning sessions.",
         "operationId": "deleteUniversityTimetableEntry",
         "parameters": [
           {
@@ -7903,16 +8285,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -8030,16 +8402,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -8426,7 +8788,7 @@
         ]
       },
       "post": {
-        "description": "ADMIN. Defines default participants, commission, equipment and predecessor types. Dependencies must reference existing types and must not form cycles.",
+        "description": "ADMIN. Defines default participants, commission, equipment and predecessor types. Dependencies must reference existing types. A cycle returns 400 with its type IDs in cycle.",
         "operationId": "createEventType",
         "requestBody": {
           "content": {
@@ -8518,16 +8880,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -8544,7 +8896,7 @@
     },
     "/api/event-types/{id}": {
       "delete": {
-        "description": "ADMIN. A stale version or a template referenced by events returns 409; set active=false to hide a template that is in use.",
+        "description": "ADMIN. A stale version or a template referenced by events or dependencies returns 409. set active=false to hide a template that is in use.",
         "operationId": "deleteEventType",
         "parameters": [
           {
@@ -8641,16 +8993,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -8772,7 +9114,7 @@
         ]
       },
       "put": {
-        "description": "ADMIN. Replaces template fields and relations. Existing events retain their copied values. Cyclic dependencies are rejected; a stale version returns 409.",
+        "description": "ADMIN. Replaces template fields and relations. Existing events retain their copied values. A dependency cycle returns 400 with its type IDs in cycle. A stale version returns 409.",
         "operationId": "updateEventType",
         "parameters": [
           {
@@ -8876,16 +9218,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiProblem"
-                }
-              }
-            },
-            "description": "Contract stub; business operation is not implemented"
           }
         },
         "security": [
@@ -9009,6 +9341,115 @@
         ]
       }
     },
+    "/api/jobs/{id}/events": {
+      "get": {
+        "description": "ORGANIZER owner only; inaccessible jobs return 404. Each named job event contains a JSON SolverJobResponse, the same shape as getSolverJob. A subscriber receives the current snapshot, then updates including quality and the terminal result. Close EventSource after COMPLETED, FAILED or CANCELLED. The stream closes if the login session expires or is revoked. A client with a valid session can reconnect after timeout and receive a fresh snapshot.",
+        "operationId": "streamSolverJob",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Server-sent job events"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Stream calculation status and progress",
+        "tags": [
+          "Solving"
+        ]
+      }
+    },
     "/api/me/schedule": {
       "get": {
         "description": "STUDENT or TEACHER. Identity comes exclusively from the authenticated session; no user override exists. Requires UTC instant boundaries from and to, with from < to; selects events overlapping [from, to) from current published variants across participating sessions. Includes commission participation, changed-event markers, event format, resource and participant names with roles in the event. Times are instants, displayed in the returned user timeZone. Exposes no other person's private availability or credentials. Drafts, superseded variants and unassigned events are excluded. No assignments yields an empty events list, not an error.",
@@ -9121,6 +9562,132 @@
           }
         ],
         "summary": "Get my published calendar",
+        "tags": [
+          "Personal schedule"
+        ]
+      }
+    },
+    "/api/me/schedule.ics": {
+      "get": {
+        "description": "STUDENT or TEACHER. Exports the authenticated person's published assignments overlapping [from, to), including commission participation. Requires instant boundaries with from < to. Event times are UTC and event UIDs remain stable after republication. The file is a snapshot. Re-import behavior, including updating events or creating duplicates, depends on the calendar client.",
+        "operationId": "exportPersonalSchedule",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/calendar": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "UTF-8 iCalendar attachment",
+            "headers": {
+              "Content-Disposition": {
+                "description": "Attachment named slotwise-schedule.ics",
+                "schema": {
+                  "type": "string"
+                },
+                "style": "simple"
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Returns INVALID_SCHEDULE_RANGE when from >= to. Missing or malformed date parameters return INVALID_REQUEST."
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "NO_PUBLISHED_EVENTS: the authenticated person has no published assignments in the requested period."
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Download my published calendar as iCalendar",
         "tags": [
           "Personal schedule"
         ]
@@ -9928,6 +10495,496 @@
         ]
       }
     },
+    "/api/sessions/{id}/change-requests": {
+      "get": {
+        "description": "The session owner sees all requests. A participant sees only their own requests. Affected events reflect the current publication.",
+        "operationId": "listChangeRequests",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ChangeRequestResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List change requests",
+        "tags": [
+          "change-request-controller"
+        ]
+      },
+      "post": {
+        "description": "Returns an existing pending request for the same participant and period, or creates a new request. Returns 409 PUBLICATION_CHANGED if a new variant was published after the preview. Does not change the publication.",
+        "operationId": "createChangeRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequestSubmission"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestResponse"
+                }
+              }
+            },
+            "description": "Existing pending request"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestResponse"
+                }
+              }
+            },
+            "description": "Created"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "csrfHeader": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Report new unavailability",
+        "tags": [
+          "change-request-controller"
+        ]
+      }
+    },
+    "/api/sessions/{id}/change-requests/preview": {
+      "post": {
+        "description": "After collection closes, select an upcoming published event or supply a period. Only the caller's current published assignments are considered, including commission membership. Pass the returned publishedVariantId as expectedPublishedVariantId when submitting.",
+        "operationId": "previewChangeRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequestInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublishedChangeRequestPreview"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "csrfHeader": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Preview affected published events",
+        "tags": [
+          "change-request-controller"
+        ]
+      }
+    },
+    "/api/sessions/{id}/change-requests/{requestId}": {
+      "patch": {
+        "description": "Only the session owner can decide a pending request at the expected version. Accepting registers critical unavailability and increments inputVersion. The publication remains in effect.",
+        "operationId": "decideChangeRequest",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "requestId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRequestDecision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangeRequestResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "csrfHeader": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Accept or reject a pending request",
+        "tags": [
+          "change-request-controller"
+        ]
+      }
+    },
     "/api/sessions/{id}/collection": {
       "get": {
         "description": "Shows answered/non-answered people and no-free-window warnings; never exposes private intervals.",
@@ -10157,7 +11214,7 @@
     },
     "/api/sessions/{id}/collection/close": {
       "post": {
-        "description": "Manual close preserves answers. Does not launch solving automatically in MVP (D-15).",
+        "description": "Preserves answers and queues a calculation with session defaults when there are complete events. The response exposes automaticSolveJobId for status and SSE.",
         "operationId": "closeCollection",
         "parameters": [
           {
@@ -11923,7 +12980,7 @@
     },
     "/api/sessions/{id}/solve": {
       "post": {
-        "description": "ORGANIZER owner only. A mismatched input version returns 409 STALE_INPUT_VERSION, and an unavailable algorithm returns 409 SOLVER_UNAVAILABLE. Returns any active job of the session first. Otherwise it reuses a completed job for the same input, algorithm, parameters and base variant version, or queues a new one. A new run records whether collection was open or responses were missing at launch. Any signed seed is valid. The optional baseVariantId must belong to the session (404 VARIANT_NOT_FOUND). Its assignments provide the S5 baseline and its locks remain in the new draft. Conflicting locks return 409 PINNED_CONFLICT with issues. Poll getSolverJob for progress and quality. A valid solution creates a draft; a run without a solution completes with NO_SOLUTION. Publication is a separate operation.",
+        "description": "ORGANIZER owner only. A mismatched input version returns 409 STALE_INPUT_VERSION, and an unavailable algorithm returns 409 SOLVER_UNAVAILABLE. Returns an active job of the session first. Otherwise it reuses a completed job for the same input, algorithm, parameters and base variant version, or queues a new one. A new run records whether collection was open or responses were missing at launch. Any signed seed is valid. The optional baseVariantId must belong to the session (404 VARIANT_NOT_FOUND). Its assignments provide the S5 baseline and its locks remain in the new draft. Conflicting locks return 409 PINNED_CONFLICT with issues. Poll getSolverJob for progress and quality. A valid solution creates a draft; a run without a solution completes with NO_SOLUTION. Publication is a separate operation.",
         "operationId": "solveSession",
         "parameters": [
           {
@@ -14384,7 +15441,7 @@
     },
     "/api/variants/{id}": {
       "get": {
-        "description": "ORGANIZER owner only; inaccessible variants return 404. Returns every assignment, including complete events added after a draft was calculated, as UNASSIGNED. Returns both versions, locks, participant names, resources, commissions, metrics, input provenance and basic explanations. Metrics come from the shared validator, not a solver's self-evaluation. Explanations are limited precheck diagnostics and do not claim a unique cause. Stale data and missing respondents are explicit. FEASIBLE does not claim optimality; bound and gap are null when unknown.",
+        "description": "ORGANIZER owner only; inaccessible variants return 404. Returns every assignment, including complete events added after a draft was calculated, as UNASSIGNED. Returns both versions, locks, participant names, resources, commissions, metrics, input provenance and basic explanations. Metrics come from the shared validator. Unassigned events may include basic prechecks and CP-SAT suggestions verified with the other placements fixed, regardless of which solver produced the variant. CPSAT_DIAGNOSTICS_INCOMPLETE marks events whose diagnostic search did not finish. CPSAT_NO_EXPLANATION marks a finished search with no precheck issue or verified suggestion. Stale data and missing respondents are explicit. FEASIBLE does not claim optimality; bound and gap are null when unknown.",
         "operationId": "getVariant",
         "parameters": [
           {
@@ -14739,6 +15796,134 @@
               }
             },
             "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "List feasible placements for an event",
+        "tags": [
+          "Schedule variants"
+        ]
+      }
+    },
+    "/api/variants/{id}/diff": {
+      "get": {
+        "description": "ORGANIZER owner only; inaccessible variants or a base variant from another session return 404. When base is omitted, uses the variant's own baseVariantId (400 BASE_VARIANT_REQUIRED if the variant has none). Reports summary counts, metric deltas, affected account IDs and changed events (MOVED with changedFields TIME/ROOM/COMMISSION/CHAIR/PARTICIPANTS, ASSIGNED, UNASSIGNED), including before/after participant rosters. Set includeUnchanged=true to also include unchanged events.",
+        "operationId": "getVariantDiff",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "base",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeUnchanged",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VariantDiffResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
           },
           "501": {
             "content": {
@@ -14756,7 +15941,7 @@
             "sessionCookie": []
           }
         ],
-        "summary": "List feasible placements for an event",
+        "summary": "Compare a variant against a base variant",
         "tags": [
           "Schedule variants"
         ]
@@ -14881,6 +16066,248 @@
           "Schedule variants"
         ]
       }
+    },
+    "/api/variants/{id}/reschedule": {
+      "post": {
+        "description": "ORGANIZER owner only; inaccessible variants return 404. In PARTIAL mode all unaffected assignments stay pinned (H9) while affected, unassigned and explicitly requested events are re-placed. In MIN_CHANGES mode only explicitly locked events (and, when freezeUnaffectedDays is true, baseline assignments on unaffected days) stay pinned while the solver minimizes changes against the base variant via S5. In both modes only originally locked events stay locked in the resulting draft. Checks expectedInputVersion (409 STALE_INPUT_VERSION), algorithm availability (409 SOLVER_UNAVAILABLE), and locked conflicts (409 PINNED_CONFLICT with issues). Returns an active or matching completed job, or queues a new one. Poll getSolverJob for progress; the base variant is not modified.",
+        "operationId": "rescheduleVariant",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RescheduleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SolverJobResponse"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "csrfHeader": [],
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Queue a rescheduling calculation",
+        "tags": [
+          "Solving"
+        ]
+      }
+    },
+    "/api/variants/{id}/reschedule/affected": {
+      "get": {
+        "description": "ORGANIZER owner only; inaccessible variants return 404. Compares the variant against current session data and reports events that must be re-placed (unassigned, newly added, violating hard constraints, or explicitly requested via eventIds), events that stay pinned, detected hard violations, and any conflicts on locked events that must be unlocked first. Does not modify data or start a job.",
+        "operationId": "getRescheduleAffected",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "eventIds",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "int64",
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RescheduleAffectedResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Invalid JSON, parameters or DTO fields"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Authentication required or credentials rejected"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Insufficient permissions or invalid CSRF token"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Resource not found or not accessible"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Concurrent modification, duplicate or invalid current state"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Domain constraints violated; see issues"
+          },
+          "500": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiProblem"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "summary": "Preview events affected by partial rescheduling",
+        "tags": [
+          "Solving"
+        ]
+      }
     }
   },
   "security": [
@@ -14931,12 +16358,12 @@
       "name": "University import"
     },
     {
-      "description": "ORGANIZER: manual solving and polling for sessions they own",
-      "name": "Solving"
-    },
-    {
       "description": "ADMIN only; version checks apply only to groups, rooms and disciplines.",
       "name": "University administration"
+    },
+    {
+      "description": "ORGANIZER: calculation and job status for owned sessions",
+      "name": "Solving"
     },
     {
       "description": "STUDENT or TEACHER: their own currently published assignments",
