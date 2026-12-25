@@ -18,11 +18,16 @@ async function choose(page: Page, field: string, option: string, multiple = fals
   if (multiple) await page.keyboard.press('Escape')
 }
 
-async function prepare(admin: Page, organizer: Page, student: Page) {
+async function loginAdmin(admin: Page) {
   const email = process.env.SLOTWISE_ADMIN_EMAIL
   const password = process.env.SLOTWISE_ADMIN_PASSWORD
   if (!email || !password) throw new Error('Укажите SLOTWISE_ADMIN_EMAIL и SLOTWISE_ADMIN_PASSWORD')
 
+  await login(admin, email, password)
+  await admin.getByRole('link', { name: 'Быстрая демонстрация' }).click()
+}
+
+async function prepare(admin: Page, organizer: Page, student: Page) {
   const seed = String(Date.now())
   const dataset = `demo-s-${seed}`
   const group = `${dataset}-P3410`
@@ -33,8 +38,7 @@ async function prepare(admin: Page, organizer: Page, student: Page) {
   const date = (days: number) => new Date(now.getTime() + days * 86400_000).toISOString().slice(0, 10)
   const day = date(8 - (now.getUTCDay() || 7))
 
-  await login(admin, email, password)
-  await admin.getByRole('link', { name: 'Загрузить JSON' }).click()
+  await loginAdmin(admin)
   await admin.getByLabel('Seed демо-набора S').fill(seed)
   await button(admin, 'Загрузить демо-данные').click()
   await expect(admin.getByText(/Демо-данные S загружены/)).toBeVisible()
@@ -76,7 +80,10 @@ async function prepare(admin: Page, organizer: Page, student: Page) {
 
 async function publish(page: Page) {
   await button(page, 'Запуск расчёта').click()
-  await button(page, 'Проверить данные').click()
+  const precheck = button(page, 'Проверить данные')
+  await expect(precheck).toBeEnabled()
+  await precheck.press('Enter')
+  await expect(page.getByText(/Предпроверка завершена|Замечаний предпроверки/)).toBeVisible()
   await button(page, /^Запустить (расчёт|с предупреждениями)$/).click()
   await expect(page.getByText('Расчёт завершён', { exact: true })).toBeVisible({ timeout: 60_000 })
   await button(page, 'Открыть вариант').click()
@@ -141,4 +148,17 @@ test('После смены публикации запрос требует н�
   await check.click()
   await expect(preview).toBeVisible()
   await expect(send).toBeEnabled()
+})
+
+test('Быстрая демонстрация готовит черновик из набора S', async ({ page }) => {
+  await loginAdmin(page)
+  await button(page, /^M ·/).click()
+  await expect(page.getByLabel('Seed демо-набора M')).toBeVisible()
+  await button(page, /^S ·/).click()
+  await button(page, 'Загрузить демо-данные').click()
+  await button(page, 'Создать сессию и рассчитать').click()
+  await expect(page.getByText('Расчёт завершён', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByText('Черновик расписания')).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Метрики расписания' })).toContainText('/ 30')
+  await expect(button(page, 'Опубликовать')).toBeEnabled()
 })
