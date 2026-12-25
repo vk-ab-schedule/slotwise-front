@@ -5,3 +5,5 @@ coverage/
 .env.*.local
 *.tsbuildinfo
 .vite/
+test-results/
+playwright-report/

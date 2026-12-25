@@ -27,6 +27,7 @@ jobs:
       - run: npm run build
         env:
           VITE_MOCK_API: 'false'
+          VITE_DEMO_IMPORT: ${{ github.ref == 'refs/heads/sprint/3' && 'true' || 'false' }}
       - name: Build and smoke-test PR image
         id: preview
         if: github.event_name == 'pull_request'

@@ -1,3 +1,4 @@
+import { isMockMode } from '../api/mode'
 import { Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogTitle, Paper, Stack, Typography } from '@mui/material'
 import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -40,7 +41,7 @@ function EventsEditor({ data, reload }: { data: EventData; reload: () => void })
   </Stack></Paper>
     <DataTable rows={events} rowKey={recordKey} columns={[{ label: 'Событие', render: e => e.title }, { label: 'Длительность', render: e => `${e.durationMinutes} мин` }, { label: 'Формат', render: e => formatLabels[e.format] }, { label: 'Готовность', render: e => e.complete ? 'Готово' : 'Неполное — не участвует в расчёте' }, { label: 'Действия', render: e => <Button onClick={() => setEditing(e)}>Редактировать</Button> }]} />
     {editing && <EventEditor event={editing} data={{ ...data, events }} onClose={() => setEditing(undefined)} onSaved={reload} />}
-    <Button component={Link} to={`/organizer/sessions/${data.current.id}/rules`} sx={{ alignSelf: 'flex-start' }}>К правилам сессии</Button>
+    <Button component={Link} to={`/organizer/sessions/${data.current.id}/${isMockMode() ? 'rules' : 'collection'}`} sx={{ alignSelf: 'flex-start' }}>{isMockMode() ? 'К правилам сессии' : 'К сбору занятости'}</Button>
   </Stack>
 }
 function EventEditor({ event, data, onClose, onSaved }: { event: Schema['EventResponse']; data: EventData; onClose: () => void; onSaved: () => void }) {
